@@ -1,0 +1,13 @@
+[Addon]
+Name=Direct Latin Capitals (FlowPinyin)
+Name[zh_CN]=大写字母直通（畅拼）
+Comment=Pass capitals and Caps Lock through when using Pinyin
+Comment[zh_CN]=使用拼音时，大写字母及大写锁定下的英文符号由应用直接处理
+Category=Module
+Version=1.0.0
+Type=SharedLibrary
+Library=@LIBRARY@
+OnDemand=False
+Configurable=False
+[Addon/Dependencies]
+0=core:5.1.7

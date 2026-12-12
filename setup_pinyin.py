@@ -1,0 +1,339 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Install or roll back a user-scoped Fcitx 5 profile on Ubuntu GNOME."""
+import argparse
+from contextlib import contextmanager
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+VERSION = "1.0.0"
+ROOT = Path(__file__).resolve().parent
+HOME = Path.home().resolve()
+CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "fcitx5-ubuntu-pinyin"
+THEME = DATA / "fcitx5/themes/yaru-compact"
+MODULES = ("latin-direct", "click-select")
+ADDONS = ("pinyin", "classicui", "chttrans", "cloudpinyin", "quickphrase", "punctuation")
+PACKAGES = """fcitx5 fcitx5-pinyin fcitx5-chinese-addons fcitx5-config-qt fcitx5-frontend-gtk2
+fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6
+fcitx5-module-chttrans fcitx5-module-fullwidth fcitx5-module-pinyinhelper
+im-config fonts-noto-cjk librsvg2-common python3-gi g++ libfcitx5core-dev fcitx5-modules-dev
+libxcb1-dev libxcb-ewmh-dev""".split()
+
+
+def ensure(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def missing_packages():
+    state = subprocess.run(["dpkg-query", "-W", "-f=${Package} ${db:Status-Status}\\n",
+                            *PACKAGES], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           text=True).stdout.splitlines()
+    return [name for name in PACKAGES if name + " installed" not in state]
+
+
+def install_deps():
+    missing = missing_packages()
+    if missing:
+        print("将通过 Ubuntu 软件源安装缺少的依赖", *missing, flush=True)
+        subprocess.run(["sudo", "apt-get", "update"], check=True)
+        subprocess.run(["sudo", "apt-get", "install", "--no-install-recommends",
+                        "--no-remove", "-y", *missing], check=True)
+        ensure(not missing_packages(), "依赖不完整，请检查 Ubuntu 软件源。")
+
+
+def build(name, work):
+    output = work / ("lib" + name + ".so")
+    cmd = ["g++", "-std=c++17", "-O2", "-fPIC", "-fvisibility=hidden",
+           "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2", "-shared",
+           "-Wl,-z,defs,-z,relro,-z,now,-z,noexecstack", "-Wl,-soname," + output.name]
+    cmd += ["-I/usr/include/Fcitx5/" + x for x in ("Core", "Config", "Utils", "Module")]
+    cmd += [str(ROOT / "modules" / (name + ".cpp")), "-o", str(output),
+            "-lFcitx5Core", "-lFcitx5Config", "-lFcitx5Utils"]
+    if name == "click-select":
+        cmd.append("-lxcb")
+    subprocess.run(cmd, check=True)
+    return output.read_bytes()
+
+
+def targets(work=None):
+    """Only enumerate known files. The user's Pinyin data directory is never used."""
+    payload = {
+        HOME / ".xinputrc": (ROOT / "config/xinputrc").read_bytes(),
+        CFG / "autostart/im-launch.desktop": (ROOT / "config/im-launch.desktop").read_bytes(),
+        CFG / "environment.d/99-fcitx5-ubuntu-pinyin.conf": (ROOT / "config/environment.conf").read_bytes(),
+    }
+    for rel in ["config", "profile"] + ["conf/" + n + ".conf" for n in ADDONS]:
+        payload[CFG / "fcitx5" / rel] = (ROOT / "config/fcitx5" / rel).read_bytes()
+    for f in ("theme.conf", "arrow.svg", "check.svg", "hover.svg", "next.svg",
+              "previous.svg", "selected.svg", "surface.svg"):
+        payload[THEME / f] = (ROOT / "theme/yaru-compact" / f).read_bytes()
+    for name in MODULES:
+        module_dir = HOME / ".local/lib" / ("fcitx5-" + name)
+        library = module_dir / ("lib" + name)
+        payload[library.with_suffix(".so")] = build(name, work) if work else None
+        payload[module_dir / (name + ".cpp")] = (ROOT / "modules" / (name + ".cpp")).read_bytes()
+        template = (ROOT / "modules" / (name + ".conf.in")).read_text()
+        payload[DATA / "fcitx5/addon" / (name + ".conf")] = template.replace("@LIBRARY@", str(library)).encode()
+    return payload
+
+
+def digest(data):
+    return None if data is None else hashlib.sha256(data).hexdigest()
+
+
+def setting_hash(path, data):
+    # Fcitx regenerates translated comments on shutdown.
+    if data is not None and path.is_relative_to(CFG / "fcitx5"):
+        data = b"\n".join(x for x in data.splitlines() if x.strip() and not x.lstrip().startswith(b"#"))
+    return digest(data)
+
+
+def read(path):
+    ensure(path.is_absolute() and path.resolve().is_relative_to(HOME)
+           and not path.is_symlink(), f"请先检查链接或用户目录 {path}")
+    if not path.exists():
+        return None
+    ensure(path.is_file(), f"无法处理 {path}")
+    return path.read_bytes()
+
+
+def atomic(path, data, mode=0o600):
+    if data is None:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+        staging = Path(temp) / "new"
+        staging.write_bytes(data)
+        staging.chmod(mode)
+        os.replace(staging, path)
+
+
+def gtk_override(new=None, *, change=False):
+    from gi.repository import Gio, GLib
+    schema = "org.gnome.settings-daemon.plugins.xsettings"
+    ensure(Gio.SettingsSchemaSource.get_default().lookup(schema, True), "未找到 GNOME XSettings。")
+    settings = Gio.Settings.new(schema)
+    value = settings.get_value("overrides")
+    old = value.unpack().get("Gtk/IMModule")
+    if change and old != new:
+        ensure(settings.is_writable("overrides"), "当前用户不能修改 GNOME XSettings。")
+        changed = GLib.VariantDict.new(value)
+        if new is None:
+            changed.remove("Gtk/IMModule")
+        else:
+            changed.insert_value("Gtk/IMModule", GLib.Variant("s", new))
+        result = changed.end()
+        if result.unpack():
+            ensure(settings.set_value("overrides", result), "无法写入 XSettings。")
+        else:
+            settings.reset("overrides")
+        Gio.Settings.sync()
+        ensure(settings.get_value("overrides").unpack().get("Gtk/IMModule") == new,
+               "无法保存 GTK 设置。请在 GNOME 图形会话中安装。")
+    return old
+
+
+def fcitx_running():
+    return bool(shutil.which("fcitx5-remote")) and subprocess.run(
+        ["fcitx5-remote", "--check"], capture_output=True).returncode == 0
+
+
+def controller(method, *args):
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    payload = GLib.Variant("(s)", args) if args else None
+    bus.call_sync("org.fcitx.Fcitx5", "/controller", "org.fcitx.Fcitx.Controller1",
+                  method, payload, None, Gio.DBusCallFlags.NO_AUTO_START, 5000, None)
+
+
+@contextmanager
+def session_change(paths):
+    """Prevent the previous process from rewriting its old profile on exit."""
+    active = fcitx_running()
+    restart = active and any(path == CFG / "fcitx5/profile" or path.suffix == ".so"
+                             or path.parent == DATA / "fcitx5/addon" for path in paths)
+    if restart:
+        controller("Save")
+        print("正在保存输入记录并重启 Fcitx5，以更换输入法列表和模块。", flush=True)
+        subprocess.run(["fcitx5-remote", "-e"], check=True)
+        for _ in range(50):
+            time.sleep(0.1)
+            if not fcitx_running():
+                break
+        ensure(not fcitx_running(), "原有 Fcitx5 仍在运行，未覆盖配置。")
+    try:
+        yield
+    finally:
+        if restart and not fcitx_running():
+            subprocess.run(["fcitx5", "-d"], check=True, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+            for _ in range(30):
+                if fcitx_running():
+                    break
+                time.sleep(0.1)
+            else:
+                print("Fcitx5 暂未注册到桌面会话，请注销并重新登录后检查。")
+        elif active and fcitx_running():
+            controller("ReloadConfig")
+            # A global reload alone leaves old Pinyin state in memory.
+            for addon in ADDONS:
+                controller("ReloadAddonConfig", addon)
+
+
+def backup(changes, gtk, adjust):
+    ensure(STATE.resolve().is_relative_to(HOME), "备份目录需要位于当前用户目录内。")
+    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d-%H%M%S-"), dir=STATE))
+    manifest = {"settings": adjust, "gtk": gtk, "files": {}}
+    for i, (path, new) in enumerate(changes.items()):
+        original = read(path)
+        mode = path.stat().st_mode & 0o777 if original is not None else None
+        if original is not None:
+            atomic(folder / str(i), original)
+        manifest["files"][str(path)] = dict(slot=i, mode=mode, old=digest(original), new=setting_hash(path, new))
+    atomic(folder / "backup.json", json.dumps(manifest, indent=2, ensure_ascii=False).encode())
+    return folder
+
+
+def restore(folder, rollback=False):
+    folder = Path(folder).expanduser().resolve()
+    ensure(folder.is_relative_to(HOME) and folder.parent == STATE.resolve() and folder.is_dir(),
+           "请选择该安装器生成的备份目录。")
+    manifest = read(folder / "backup.json")
+    ensure(manifest, "未找到有效的备份清单。")
+    saved = json.loads(manifest)
+    allowed = targets()
+    changes = {}
+    for label, item in saved["files"].items():
+        path = Path(label)
+        ensure(path in allowed, f"备份目录或用户已变更 {path}")
+        original = None if item["old"] is None else read(folder / str(int(item["slot"])))
+        ensure(digest(original) == item["old"], f"备份校验失败 {path}")
+        content = read(path)
+        current = digest(content)
+        ensure(current == item["old"] or setting_hash(path, content) == item["new"], f"有后续修改，已停止恢复 {path}")
+        if current != item["old"]:
+            changes[path] = (original, item["mode"])
+    if saved["settings"]:
+        ensure(gtk_override() in ("fcitx", saved["gtk"]), "GTK 设置已另行修改。")
+
+    def restore_files():
+        if saved["settings"]:
+            gtk_override(saved["gtk"], change=True)
+        for path, (data, mode) in changes.items():
+            atomic(path, data, mode)
+
+    if rollback:
+        restore_files()
+    else:
+        with session_change(changes):
+            restore_files()
+    print("已恢复", len(changes), "个文件。系统软件包和个人词库保留。")
+    print("请保存工作，注销后重新登录一次。无需重启电脑。")
+
+
+def report():
+    print("Fcitx5 运行中" if fcitx_running() else "未发现运行中的 Fcitx5")
+    for key in ("XDG_SESSION_TYPE", "GTK_IM_MODULE", "QT_IM_MODULE", "XMODIFIERS"):
+        print(key, os.environ.get(key, "未设置"))
+    print("GNOME Gtk/IMModule", gtk_override())
+    problems = []
+    for path, expected in targets().items():
+        data = read(path)
+        if not data:
+            print("缺少", path)
+            problems.append(path)
+        elif expected is not None and setting_hash(path, expected) != setting_hash(path, data):
+            print("与预设有差异", path)
+            problems.append(path)
+    print("仅检查文件与会话。个人词库不在检查范围内。")
+    return int(bool(problems))
+
+
+def main():
+    parser = argparse.ArgumentParser(description="FlowPinyin · 畅拼 | Ubuntu 24.04 GNOME 的 Fcitx5 拼音预设")
+    parser.add_argument("--version", action="version", version="FlowPinyin " + VERSION)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="只列出安装计划")
+    mode.add_argument("--check", action="store_true", help="检查文件及当前会话")
+    mode.add_argument("--restore", metavar="BACKUP", help="从指定备份还原")
+    parser.add_argument("--no-apt", action="store_true", help="使用已准备好的依赖")
+    parser.add_argument("--allow-untested", action="store_true", help="允许在其他 Ubuntu 版本试用")
+    args = parser.parse_args()
+    ensure(os.geteuid() != 0, "请用普通用户运行安装器，去掉命令开头的 sudo。")
+    os.umask(0o077)
+    if args.check:
+        return report()
+    if args.restore:
+        restore(args.restore)
+        return 0
+    plan = targets()
+    for path in plan:
+        read(path)
+    if args.dry_run:
+        print("未写入任何文件。默认安装时会检查以下缺少的依赖", *missing_packages())
+        print("GNOME XSettings 中将设置 Gtk/IMModule 为 fcitx。目标文件如下")
+        for path in plan:
+            print(path)
+        return 0
+    osinfo = platform.freedesktop_os_release()
+    ensure(osinfo.get("ID") == "ubuntu" and (osinfo.get("VERSION_ID") == "24.04" or args.allow_untested),
+           "已验证 Ubuntu 24.04。其他 Ubuntu 版本请先查看 README 的试用说明。")
+    ensure("GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
+           and os.environ.get("XDG_SESSION_TYPE") == "wayland",
+           "请在 Ubuntu GNOME Wayland 桌面的终端中执行。")
+    if os.environ.get("GTK_IM_MODULE"):
+        print("当前会话已有 GTK_IM_MODULE。请在重新登录后检查是否仍有外部覆盖。")
+    for name in ("fcitx5.desktop", "org.fcitx.Fcitx5.desktop"):
+        if (CFG / "autostart" / name).exists():
+            print("检测到已有的自启动项，请核对是否重复", name)
+    if not args.no_apt:
+        install_deps()
+    previous_gtk = gtk_override()
+    print("正在本机编译大写直通与鼠标选词模块…", flush=True)
+    with tempfile.TemporaryDirectory() as build_dir:
+        desired = targets(Path(build_dir))
+    if fcitx_running():
+        controller("Save")
+    changes = {path: data for path, data in desired.items() if setting_hash(path, read(path)) != setting_hash(path, data)}
+    if not changes and previous_gtk == "fcitx":
+        print("配置与预设一致，无需重复安装。")
+        return 0
+    with session_change(changes):
+        # Take the snapshot after the daemon has finished saving its state.
+        changes = {path: data for path, data in desired.items()
+                   if setting_hash(path, read(path)) != setting_hash(path, data)}
+        folder = backup(changes, previous_gtk, previous_gtk != "fcitx")
+        print("已备份至", folder, flush=True)
+        try:
+            for path, data in changes.items():
+                atomic(path, data, 0o700 if path.suffix == ".so" else 0o600)
+            gtk_override("fcitx", change=True)
+            ensure(all(setting_hash(path, read(path)) == setting_hash(path, data)
+                       for path, data in desired.items()), "安装文件校验失败。")
+        except (Exception, KeyboardInterrupt):
+            restore(folder, rollback=True)
+            raise
+    print("已安装并核对", len(desired), "个文件。个人词库已保留。")
+    print("请保存工作，注销后重新登录一次。无需重启电脑。")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, subprocess.CalledProcessError, ImportError, ValueError) as ex:
+        print("操作未完成。", ex, file=sys.stderr)
+        sys.exit(1)

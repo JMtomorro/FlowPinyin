@@ -1,0 +1,7 @@
+# Sourced by im-config. Keep GTK on native text-input in GNOME Wayland.
+run_im fcitx5
+if [ "${IM_CONFIG_PHASE:-}" = 1 ] && [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
+    case ":${XDG_CURRENT_DESKTOP:-}:" in
+        *:GNOME:*) unset GTK_IM_MODULE ;;
+    esac
+fi

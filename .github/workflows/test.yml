@@ -1,0 +1,36 @@
+name: Ubuntu 24.04 input tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the release bundle and links
+        run: /usr/bin/python3 -I -B tests/check_bundle.py
+      - name: Install test dependencies on the runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++ libfcitx5core-dev fcitx5-modules-dev libxcb1-dev libxcb-ewmh-dev \
+            fcitx5 fcitx5-pinyin fcitx5-chinese-addons fcitx5-frontend-gtk3 \
+            fcitx5-module-chttrans fcitx5-module-fullwidth fcitx5-module-pinyinhelper \
+            im-config fonts-noto-cjk librsvg2-common python3-gi dbus-daemon \
+            libglib2.0-bin gnome-settings-daemon-common desktop-file-utils
+      - name: Validate the desktop entry and run isolated tests
+        run: |
+          desktop-file-validate config/im-launch.desktop
+          bash tests/smoke.sh

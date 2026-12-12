@@ -1,0 +1,145 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Exercise Fcitx's own input contexts on the disposable bus in smoke.sh."""
+import os
+from pathlib import Path
+import time
+
+from gi.repository import Gio, GLib
+
+SERVICE = "org.fcitx.Fcitx5"
+INTERFACE = "org.fcitx.Fcitx.InputContext1"
+LEFT_SHIFT, RIGHT_SHIFT, LEFT, RIGHT, ESC = 65505, 65506, 65361, 65363, 65307
+SHIFT, CAPS, CTRL = 1, 2, 4
+PREEDIT, PASSWORD, FORMATTED, UNFOCUS_COMMIT, CLIENT_PANEL = 2, 8, 16, 32, 1 << 39
+CAPS_NORMAL = PREEDIT | FORMATTED | UNFOCUS_COMMIT | CLIENT_PANEL
+
+
+def call(path, interface, method, signature=None, *args):
+    params = GLib.Variant(signature, args) if signature else None
+    return bus.call_sync(SERVICE, path, interface, method, params, None,
+                         Gio.DBusCallFlags.NO_AUTO_START, 3000, None).unpack()
+
+
+def mode():
+    return call("/controller", "org.fcitx.Fcitx.Controller1", "CurrentInputMethod")[0]
+
+
+def committed(*responses):
+    return "".join(text for events, _ in responses for kind, text in events if kind == 0)
+
+
+class Context:
+    def __init__(self, name):
+        self.path, _ = call("/org/freedesktop/portal/inputmethod",
+                            "org.fcitx.Fcitx.InputMethod1", "CreateInputContext",
+                            "(a(ss))", [("program", name)])
+        self.frames = []
+        bus.signal_subscribe(SERVICE, INTERFACE, "UpdateClientSideUI", self.path, None,
+                             Gio.DBusSignalFlags.NONE, self.update, None)
+        self.send("SetCapability", "(t)", CAPS_NORMAL)
+        self.send("FocusIn")
+
+    def update(self, connection, sender, path, interface, member, payload, user_data):
+        self.frames.append(payload.unpack())
+
+    def send(self, method, *args):
+        return call(self.path, INTERFACE, method, *args)
+
+    def key(self, key, mods=0, release=False):
+        code = ord(key) if isinstance(key, str) else key
+        return self.send("ProcessKeyEventBatch", "(uuubu)", code, 0, mods, release, 0)
+
+    def tap(self, key, mods=0):
+        down = self.key(key, mods)
+        up = self.key(key, mods | (SHIFT if key == LEFT_SHIFT else 0), True)
+        return down, up
+
+    def spell(self, text):
+        for char in text:
+            self.tap(char)
+
+    def candidates(self):
+        ctx = GLib.MainContext.default()
+        for _ in range(15):
+            while ctx.pending():
+                ctx.iteration(False)
+            time.sleep(0.001)
+        frame = self.frames[-1]
+        return [entry[1] for entry in frame[4]], frame[5]
+
+
+def exercise():
+    ic = Context("test-one")
+    assert mode() == "keyboard-us"
+    ic.tap(LEFT_SHIFT)
+    assert mode() == "pinyin"
+    assert committed(*ic.tap(";")) == "；"
+    ic.spell("nihao")
+    assert len(ic.candidates()[0]) == 7
+    assert committed(*ic.tap(" ")) == "你好"
+    assert not ic.candidates()[0]
+    assert committed(*ic.tap(";")) == "；"
+    ic.spell("h")
+    assert "h" not in ic.candidates()[0]
+    ic.tap(ESC)
+    print("PASS startup, semicolon, Pinyin, seven candidates, no prediction or English insertion")
+
+    ic.tap(RIGHT_SHIFT)
+    assert mode() == "pinyin"
+    for char in "ABCDEFGHIJKLMNOPQRSTUVWXYZ;":
+        assert ic.tap(char, CAPS)[0] == ([], False)
+    ic.key(LEFT_SHIFT)
+    assert ic.tap("A", SHIFT)[0] == ([], False)
+    ic.key(LEFT_SHIFT, SHIFT, True)
+    assert mode() == "pinyin"
+    assert ic.tap("F", CTRL | SHIFT)[0] == ([], False)
+    ic.spell("hello")
+    assert committed(*ic.tap(LEFT_SHIFT)) == "hello"
+    assert mode() == "keyboard-us"
+    ic.tap(" ", CTRL)
+    assert mode() == "pinyin"
+    for index in range(100):
+        ic.tap(LEFT_SHIFT)
+        assert mode() == ("pinyin" if index % 2 else "keyboard-us")
+    print("PASS capitals, hotkeys, raw spelling and 100 consecutive Shift toggles")
+
+    ic.spell("jius")
+    first, selected = ic.candidates()
+    assert len(first) == 7 and selected == 0
+    for index in range(1, 8):
+        ic.tap(RIGHT)
+        words, selected = ic.candidates()
+        assert selected == index % 7 and (words == first) == (index < 7)
+    for index in reversed(range(7)):
+        ic.tap(LEFT)
+        assert ic.candidates() == (first, index)
+    ic.tap(ESC)
+    for key in (LEFT, RIGHT):
+        assert ic.tap(key)[0] == ([], False)
+    print("PASS cross-page selection in both directions and normal editing outside composition")
+
+    ic.send("FocusOut")
+    other = Context("test-two")
+    assert mode() == "pinyin"
+    other.tap(LEFT_SHIFT)
+    other.send("FocusOut")
+    ic.send("FocusIn")
+    assert mode() == "keyboard-us"
+    ic.tap(LEFT_SHIFT)
+    ic.send("SetCapability", "(t)", CAPS_NORMAL | PASSWORD)
+    assert ic.tap("x")[0] == ([], False)
+    ic.send("SetCapability", "(t)", CAPS_NORMAL)
+    assert mode() == "pinyin"
+    ic.send("FocusOut")
+    print("PASS shared state and password input")
+
+
+if __name__ == "__main__":
+    if (not __debug__ or not os.environ.get("PINYIN_TEST_HOME")
+            or Path.home() != Path(os.environ["PINYIN_TEST_HOME"])
+            or "/run/user/" in os.environ["DBUS_SESSION_BUS_ADDRESS"]
+            or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        raise SystemExit("Run bash tests/smoke.sh in an isolated environment.")
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    exercise()

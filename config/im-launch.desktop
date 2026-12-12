@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2010-2023 Osamu Aoki, 2012 Aron Xu
+# Adapted from im-config 0.57-2 by JMtomorro on 2026-12-12.
+# Changed Exec to run the per-user im-config selection in phase 1.
+[Desktop Entry]
+Name=im-launch
+# Use the selected ~/.xinputrc even when /etc/environment set IM variables.
+Exec=/usr/bin/env IM_CONFIG_PHASE=1 /usr/bin/im-launch true
+TryExec=im-launch
+Type=Application
+NoDisplay=true
+X-Ubuntu-Gettext-Domain=im-config
