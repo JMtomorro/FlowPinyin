@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.so*
+*.o
+*.deb
+*.log
+*.zip
+*.tar*
+*.bak
+*.tmp
+.cache/
+.local/
+.env*
+user.dict*
+user.history*
+cached_layouts
+.DS_Store
