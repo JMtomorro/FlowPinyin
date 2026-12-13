@@ -35,11 +35,26 @@ To preview the plan, run `/usr/bin/python3 -I flowpinyin.pyz --dry-run` first. F
 
 Run as your regular desktop user. The installer asks for sudo only if missing dependencies require APT. It refreshes package lists and installs the required packages with removals disabled. It keeps IBus. Save any text you are composing before installation. Fcitx may restart to load new modules. **Log out and sign back in** when installation finishes.
 
+## Emoji and punctuation
+
+In Chinese mode, type a complete shortcut and press `2` to insert an emoji. Space still chooses text. Repeated emoji selections keep the emoji below the first position. Tap left Shift to output the letters instead.
+
+| Input | Second candidate | Input | Second candidate |
+| --- | --- | --- | --- |
+| `xiaolian` | 😀 | `weixiao` | 😊 |
+| `ok` | 👌 | `dianzan` | 👍 |
+| `aixin` | ❤️ | `bixin` | 🫶 |
+| `xiaoku` | 😂 | `xiexie` | 🙏 |
+
+See [all 35 shortcuts](modules/emoji.h). Use Shift + 6 or type `slh` and press `2` for the Chinese ellipsis `……`.
+
 ## Local correction and initials
 
-Version 1.1.0 includes the 0.3.1 correction module. It handles common keyboard errors and ranks homophones before commitment. Where available, it uses up to 16 Chinese characters before the cursor and 10 after it. It skips fields marked as sensitive or password fields. Choose another candidate when a suggestion is wrong.
+Version 1.2.0 includes the 0.4.1 correction module. It handles common keyboard errors and ranks homophones before commitment. Where available, it uses up to 16 Chinese characters before the cursor and 10 after it. It skips fields marked as sensitive or password fields. Choose another candidate when a suggestion is wrong.
 
 Confirm a word using two to eight initials to teach a shortcut. For example, choose 拼音 with `py`. Typing 朋友 with `pengyou` will leave that shortcut intact. A local table named `flow-initials.tsv` stores codes, words and weights with mode 0600. It stays with the local Pinyin dictionary and history across updates and restores.
+
+The module also tries to compose short phrases from 3 to 12 consonant initials. For example, `wxqcf` can yield 我想去吃饭. For full spellings of 8 to 36 letters, it can search for two typing errors at once, or up to three from 14 letters onward. Valid spellings and ambiguous inputs may keep their original ranking.
 
 The installer builds the index from the system dictionary. On x86-64 CPUs with AVX2 and FMA, it fetches about 35 MB of [UER model data](https://huggingface.co/uer/chinese_roberta_L-4_H-256) from Hugging Face and checks pinned SHA-256 hashes before conversion. Input stays offline. Use `--no-model` to skip the download and keep any existing model. Basic correction and initials learning also work if the download fails. Run the installer again when online to retry.
 

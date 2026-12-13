@@ -18,7 +18,7 @@ dbus-run-session --config-file="$repo/tests/bus.conf" -- bash -eu <<'TEST'
 [[ "$HOME" == /tmp/*/home || "$HOME" == "${TMPDIR:-/tmp}"/*/home ]]
 [[ "$DBUS_SESSION_BUS_ADDRESS" != *"/run/user/"* ]]
 run() { /usr/bin/python3 -I "$repo/dist/flowpinyin.pyz" "$@"; }
-run --version | grep -Fx 'FlowPinyin 1.1.0'
+run --version | grep -Fx 'FlowPinyin 1.2.0'
 mkdir -p "$XDG_CONFIG_HOME/fcitx5/conf" "$XDG_DATA_HOME/fcitx5/pinyin"
 touch "$HOME/keep-me"
 ln -s "$HOME/keep-me" "$HOME/.xinputrc"

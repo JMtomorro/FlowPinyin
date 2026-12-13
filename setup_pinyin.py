@@ -16,7 +16,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home().resolve()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
@@ -25,7 +25,7 @@ STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "fcitx
 THEME = DATA / "fcitx5/themes/yaru-compact"
 MODULES = ("latin-direct", "click-select", "flow-correct")
 CORRECTION = HOME / ".local/lib/fcitx5-flow-correct"
-EXTRA_SOURCES = ("core.h", "scene.h", "ranking.h", "semantic.h", "initials.h", "make-index.cpp", "pack.py")
+EXTRA_SOURCES = ("core.h", "scene.h", "ranking.h", "semantic.h", "initials.h", "sentence.h", "chat.inc", "emoji.h", "make-index.cpp", "pack.py")
 MODEL = CORRECTION / "semantic.bin"
 MODEL_SHA = "7c4948d8f0ff59daa526877ee520d00231679115aacba09f92aa7dd1f4466878"
 MODEL_URL = ("https://huggingface.co/uer/chinese_roberta_L-4_H-256/resolve/"
@@ -34,7 +34,7 @@ ADDONS = ("pinyin", "classicui", "chttrans", "cloudpinyin", "quickphrase", "punc
 PACKAGES = """fcitx5 fcitx5-pinyin fcitx5-chinese-addons fcitx5-config-qt fcitx5-frontend-gtk2
 fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6
 fcitx5-module-chttrans fcitx5-module-fullwidth fcitx5-module-pinyinhelper
-im-config fonts-noto-cjk librsvg2-common python3-gi g++ libfcitx5core-dev fcitx5-modules-dev
+im-config fonts-noto-cjk fonts-noto-color-emoji librsvg2-common python3-gi g++ libfcitx5core-dev fcitx5-modules-dev
 libxcb1-dev libxcb-ewmh-dev libimecore-dev libime-bin libime-data libime-data-language-model ca-certificates""".split()
 
 

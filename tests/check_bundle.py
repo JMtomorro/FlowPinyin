@@ -33,7 +33,8 @@ def main():
         for name in names:
             check(not name.endswith(forbidden) and not re.search(
                 r"(^|/)(user[.](dict|history)|flow-initials|backup|cached_layouts|[.]local|[.]config)", name), name)
-        check({"modules/initials.h", "modules/flow-correct.cpp", "modules/pack.py"} <= names, "offline correction sources")
+        check({"modules/initials.h", "modules/flow-correct.cpp", "modules/pack.py",
+               "modules/sentence.h", "modules/chat.inc", "modules/emoji.h"} <= names, "offline correction sources")
         for name in sorted(names - {"__main__.py"}):
             source = BASE / name
             check(not Path(name).is_absolute() and ".." not in Path(name).parts, name)

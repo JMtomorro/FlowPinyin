@@ -1,5 +1,16 @@
 # 版本记录 · Changelog
 
+## v1.2.0 · 2026-12-13
+
+- 35 种拼法可以选用 25 个常用表情。输入 `xiaolian`、`ok` 或 `aixin`，按 `2` 选择 😀、👌 或 ❤️。首项留给文字，左 Shift 保留原始字母。
+- 中文省略号支持 `slh` 后按 `2`，保留 Shift + 6。
+- 畅拼本地模块 0.4.1 支持多词简拼组合和同一句内多处键盘纠错。个人词库、简拼偏好和模型文件留在本机。
+- 安装器新增系统 Emoji 字体依赖，覆盖无模型安装、重复选表情、词库保护和回退测试。
+
+Adds 35 shortcuts for 25 emoji, Chinese ellipsis selection, phrase initials and
+multi-edit correction. Text keeps the first slot. The installer includes source
+code and builds locally.
+
 ## v1.1.0 · 2026-12-13
 
 - 增加畅拼纠错模块 0.3.1。处理部分错键、漏键和同音词，保留 Shift 英文直出及原候选。仅调整尚未提交的输入。

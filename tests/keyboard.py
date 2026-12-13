@@ -134,6 +134,33 @@ def exercise():
     ic.tap(ESC)
     print("PASS spelling correction, raw Shift and independent initial preference")
 
+    # These work without downloaded weights or a personal dictionary.
+    for raw, expected in [("wxqcf", "我想去吃饭"), ("nsmshhl", "你什么时候回来"),
+                          ("womeniyqiquchufan", "我们一起去吃饭")]:
+        ic.spell(raw)
+        assert ic.candidates()[0][0] == expected, (raw, ic.candidates())
+        ic.tap(ESC)
+    for raw, symbol in [("ok", "👌"), ("xiaolian", "😀"), ("aixin", "❤️"),
+                        ("bixin", "🫶"), ("dianzan", "👍"), ("shengrikuaile", "🎂"),
+                        ("slh", "……"), ("shenglvehao", "……")]:
+        ic.spell(raw)
+        words, index = ic.candidates()
+        assert index == 0 and words[1] == symbol and words.count(symbol) == 1, (raw, words)
+        ic.tap(RIGHT)
+        assert ic.candidates() == (words, 1)
+        assert committed(*ic.tap("2")) == symbol
+        assert not ic.candidates()[0]
+    for _ in range(5):
+        ic.spell("aixin")
+        assert ic.candidates()[0][:2] == ["爱心", "❤️"]
+        assert committed(*ic.tap("2")) == "❤️"
+    ic.spell("aixin")
+    assert committed(*ic.tap(" ")) == "爱心"
+    ic.spell("ok")
+    assert committed(*ic.tap(LEFT_SHIFT)) == "ok"
+    ic.tap(LEFT_SHIFT)
+    print("PASS sentence initials, multi-edit spelling, emoji, ellipsis and literal Shift")
+
     ic.send("FocusOut")
     other = Context("test-two")
     assert mode() == "pinyin"
