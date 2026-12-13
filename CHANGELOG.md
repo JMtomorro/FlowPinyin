@@ -1,5 +1,15 @@
 # 版本记录 · Changelog
 
+## v1.2.1 · 2026-12-13
+
+- 单独轻按左 Shift 或右 Shift，松手时切换中英文。保留 Ctrl + Space 备用切换。
+- 有未确认的拼音时，轻按任一 Shift 键即可原样输出字母并切回英文。使用 Shift 组合键时保持当前输入模式。
+- 更新一键安装包，新增左右 Shift 连续切换、组合键、升级和回退测试。
+
+Either Shift key now toggles Pinyin on release. With a pending spelling,
+either key commits the original letters and switches to English. Ctrl + Space
+remains available.
+
 ## v1.2.0 · 2026-12-13
 
 - 35 种拼法可以选用 25 个常用表情。输入 `xiaolian`、`ok` 或 `aixin`，按 `2` 选择 😀、👌 或 ❤️。首项留给文字，左 Shift 保留原始字母。

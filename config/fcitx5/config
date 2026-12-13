@@ -13,6 +13,7 @@ TogglePreedit=
 [Hotkey/TriggerKeys]
 0=Shift_L
 1=Control+space
+2=Shift_R
 
 [Hotkey/PrevPage]
 0=Up

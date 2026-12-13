@@ -29,9 +29,10 @@ The dry run lists missing packages. Build and test on Ubuntu 24.04 with the pack
 
 | 操作 | 预期 |
 | --- | --- |
-| 登录后切换两个普通编辑框 | 初始英文，左 Shift 切为中文后另一个框也使用中文 |
+| 登录后切换两个普通编辑框 | 初始英文，用任一 Shift 键切为中文后另一个框也使用中文 |
 | 输入 nihao，按空格，再按分号 | 上屏「你好；」，没有下一个预测框 |
-| 输入 hello，轻按左 Shift | 原样提交，随后使用英文 |
+| 输入 hello，分别测试轻按左 Shift 和右 Shift | 两次都原样提交，随后使用英文 |
+| 中文下分别按住左 Shift 和右 Shift 搭配 A 或 6 | 输出大写字母 A 或省略号「……」，保持中文模式 |
 | 输入 ganghao，鼠标移到第二项 | X11/XWayland ClassicUI 保留键盘高亮，单击第二项立即选择 |
 | 第七项按 → 再按 ← | 跨页再原路返回，退出拼音后恢复编辑器方向键 |
 | 换用 GTK、Qt 或 Electron 输入框 | 分别检查预编辑光标、候选位置、组合键和焦点切换 |

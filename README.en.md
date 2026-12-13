@@ -37,7 +37,7 @@ Run as your regular desktop user. The installer asks for sudo only if missing de
 
 ## Emoji and punctuation
 
-In Chinese mode, type a complete shortcut and press `2` to insert an emoji. Space still chooses text. Repeated emoji selections keep the emoji below the first position. Tap left Shift to output the letters instead.
+In Chinese mode, type a complete shortcut and press `2` to insert an emoji. Space still chooses text. Repeated emoji selections keep the emoji below the first position. Tap either Shift key to output the letters instead.
 
 | Input | Second candidate | Input | Second candidate |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ See [all 35 shortcuts](modules/emoji.h). Use Shift + 6 or type `slh` and press `
 
 ## Local correction and initials
 
-Version 1.2.0 includes the 0.4.1 correction module. It handles common keyboard errors and ranks homophones before commitment. Where available, it uses up to 16 Chinese characters before the cursor and 10 after it. It skips fields marked as sensitive or password fields. Choose another candidate when a suggestion is wrong.
+Version 1.2.1 includes the 0.4.1 correction module. It handles common keyboard errors and ranks homophones before commitment. Where available, it uses up to 16 Chinese characters before the cursor and 10 after it. It skips fields marked as sensitive or password fields. Choose another candidate when a suggestion is wrong.
 
 Confirm a word using two to eight initials to teach a shortcut. For example, choose 拼音 with `py`. Typing 朋友 with `pengyou` will leave that shortcut intact. A local table named `flow-initials.tsv` stores codes, words and weights with mode 0600. It stays with the local Pinyin dictionary and history across updates and restores.
 
@@ -62,8 +62,8 @@ The installer builds the index from the system dictionary. On x86-64 CPUs with A
 
 | Action | Result |
 | --- | --- |
-| Tap left Shift or press Ctrl + Space | Toggle English and Pinyin. Shift acts on release. Ordinary input fields share the mode and start in English |
-| Type `hello` in Pinyin mode, then tap left Shift | Commit the raw spelling and switch to English |
+| Tap either Shift key or press Ctrl + Space | Toggle English and Pinyin. Shift acts on release. Ordinary input fields share the mode and start in English |
+| Type `hello` in Pinyin mode, then tap either Shift key | Commit the raw spelling and switch to English |
 | Caps Lock or Shift + letter | Type capitals directly. Password protection stays enabled |
 | Press semicolon in Pinyin mode | Enter a Chinese semicolon in one keystroke |
 | Left / Right | Move one candidate at a time and continue across page boundaries. Outside composition the editor receives both keys |

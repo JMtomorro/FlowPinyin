@@ -1,6 +1,6 @@
 # FlowPinyin · 畅拼
 
-**Ubuntu 上，轻按左 Shift 切换中英文，鼠标路过也不会抢走选词高亮。**
+**Ubuntu 上，轻按左 Shift 或右 Shift 切换中英文，鼠标路过也不会抢走选词高亮。**
 
 [English](README.en.md) · [下载安装包](https://github.com/JMtomorro/FlowPinyin/raw/refs/heads/main/dist/flowpinyin.pyz) · [版本记录](CHANGELOG.md) · [反馈问题](https://github.com/JMtomorro/FlowPinyin/issues/new/choose)
 
@@ -8,12 +8,12 @@
 
 畅拼是一套基于 [Fcitx 5](https://github.com/fcitx/fcitx5) 和[自带拼音引擎](https://github.com/fcitx/fcitx5-chinese-addons)的输入方案。它把从 Windows 微软拼音迁移到 Ubuntu 时常用的按键、候选框和本地学习配置放在一起，配有三个本地 C++ 模块和可回退的安装器。
 
-目标环境为 **Ubuntu 24.04 LTS · GNOME · Wayland**。1.2.0 在 Ubuntu 24.04.4、Fcitx 5.1.7、拼音 5.1.3、x86-64 环境中验证。安装器的提示为中文。
+目标环境为 **Ubuntu 24.04 LTS · GNOME · Wayland**。1.2.1 在 Ubuntu 24.04.4、Fcitx 5.1.7、拼音 5.1.3、x86-64 环境中验证。安装器的提示为中文。
 
 ## 先试这三件事
 
-1. 刚登录时默认英文。轻按左 Shift，输入 `nihao`，按空格确认「你好」。上屏后不会继续弹出预测词。
-2. 中文状态下输入 `hello`，轻按左 Shift。原样输入 `hello`，同时切回英文。按住 Shift 输入大写字母仍可使用。
+1. 刚登录时默认英文。轻按任一 Shift 键，输入 `nihao`，按空格确认「你好」。上屏后不会继续弹出预测词。
+2. 中文状态下输入 `hello`，轻按任一 Shift 键。原样输入 `hello`，同时切回英文。按住 Shift 输入大写字母仍可使用。
 3. 输入 `ganghao`。用 → 移动到第 7 项，再按一下到下一页第 1 项。按 ← 回到前一页末尾。没有候选框时，两键仍然移动文本光标。
 
 ## 一键安装
@@ -47,7 +47,7 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 
 ## 表情快捷选词
 
-中文模式下单独输入下列拼法，按 `2` 或点第二项输入表情。空格仍确认文字，轻按左 Shift 仍能原样输出字母。表情不会因为多次选择而升到首位。候选显示和颜色取决于字体及应用。
+中文模式下单独输入下列拼法，按 `2` 或点第二项输入表情。空格仍确认文字，轻按任一 Shift 键仍能原样输出字母。表情不会因为多次选择而升到首位。候选显示和颜色取决于字体及应用。
 
 | 类型 | 拼法和第二候选 |
 | --- | --- |
@@ -62,7 +62,7 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 
 ## 纠错和简拼记忆
 
-1.2.0 内含纠错模块 0.4.1。输入 `nihap` 时，可以优先显示「你好」。如果想保留原来的字母，轻按左 Shift。只有未上屏的候选会改变。
+1.2.1 内含纠错模块 0.4.1。输入 `nihap` 时，可以优先显示「你好」。如果想保留原来的字母，轻按任一 Shift 键。只有未上屏的候选会改变。
 
 - 连续输入 3 至 12 个辅音首字母时，畅拼尝试按常用词组合短句，例如 `wxqcf` 可以得到「我想去吃饭」。三字母重码较多，部分建议会先放在第二项。
 - 全拼里混入多处错键时，畅拼会尝试一起修正邻键、重复、漏键和相邻字母颠倒。新增搜索处理 8 至 36 个字母，通常最多两处改动，14 个字母起最多三处。拼法本身合法时可能保留原词。
@@ -80,7 +80,7 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 
 | 操作 | 效果 |
 | --- | --- |
-| 单独轻按左 Shift，或 Ctrl + Space | 切换中英文，单独的 Shift 在松手时触发。普通输入框全局共享模式 |
+| 单独轻按左 Shift 或右 Shift，或按 Ctrl + Space | 切换中英文，单独轻按 Shift 在松手时触发，组合键不会触发切换。普通输入框全局共享模式 |
 | Caps Lock 或 Shift + 字母 | 大写直通。密码框保留安全输入行为 |
 | 中文下单按分号 | 直接输入「；」，不进入快捷短语 |
 | ← / → | 逐词选中，跨页连续移动 |

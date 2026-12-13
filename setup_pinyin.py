@@ -16,7 +16,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home().resolve()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")

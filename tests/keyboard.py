@@ -52,7 +52,7 @@ class Context:
 
     def tap(self, key, mods=0):
         down = self.key(key, mods)
-        up = self.key(key, mods | (SHIFT if key == LEFT_SHIFT else 0), True)
+        up = self.key(key, mods | (SHIFT if key in (LEFT_SHIFT, RIGHT_SHIFT) else 0), True)
         return down, up
 
     def spell(self, text):
@@ -85,24 +85,38 @@ def exercise():
     ic.tap(ESC)
     print("PASS startup, semicolon, Pinyin, seven candidates, no prediction or English insertion")
 
-    ic.tap(RIGHT_SHIFT)
-    assert mode() == "pinyin"
     for char in "ABCDEFGHIJKLMNOPQRSTUVWXYZ;":
         assert ic.tap(char, CAPS)[0] == ([], False)
-    ic.key(LEFT_SHIFT)
-    assert ic.tap("A", SHIFT)[0] == ([], False)
-    ic.key(LEFT_SHIFT, SHIFT, True)
-    assert mode() == "pinyin"
-    assert ic.tap("F", CTRL | SHIFT)[0] == ([], False)
-    ic.spell("hello")
-    assert committed(*ic.tap(LEFT_SHIFT)) == "hello"
-    assert mode() == "keyboard-us"
-    ic.tap(" ", CTRL)
-    assert mode() == "pinyin"
+    for shift in (LEFT_SHIFT, RIGHT_SHIFT):
+        for before, after in (("pinyin", "keyboard-us"), ("keyboard-us", "pinyin")):
+            down = ic.key(shift)
+            assert mode() == before
+            up = ic.key(shift, SHIFT, True)
+            assert mode() == after and not committed(down, up)
+
+        ic.key(shift)
+        assert ic.tap("A", SHIFT)[0] == ([], False)
+        ic.key(shift, SHIFT, True)
+        assert mode() == "pinyin"
+        ic.key(shift)
+        assert committed(*ic.tap("^", SHIFT)) == "……"
+        ic.key(shift, SHIFT, True)
+        assert mode() == "pinyin"
+        ic.key(shift)
+        assert ic.tap("F", CTRL | SHIFT)[0] == ([], False)
+        ic.key(shift, SHIFT, True)
+        assert mode() == "pinyin"
+
+        for raw in ("hello", "wxqcf", "ok"):
+            ic.spell(raw)
+            assert committed(*ic.tap(shift)) == raw
+            assert mode() == "keyboard-us"
+            ic.tap(" ", CTRL)
+            assert mode() == "pinyin"
     for index in range(100):
-        ic.tap(LEFT_SHIFT)
+        ic.tap((LEFT_SHIFT, RIGHT_SHIFT, RIGHT_SHIFT, LEFT_SHIFT)[index % 4])
         assert mode() == ("pinyin" if index % 2 else "keyboard-us")
-    print("PASS capitals, hotkeys, raw spelling and 100 consecutive Shift toggles")
+    print("PASS both Shift keys, release, chords, raw spelling, Ctrl+Space and 100 mixed taps")
 
     ic.spell("jius")
     first, selected = ic.candidates()
@@ -164,7 +178,7 @@ def exercise():
     ic.send("FocusOut")
     other = Context("test-two")
     assert mode() == "pinyin"
-    other.tap(LEFT_SHIFT)
+    other.tap(RIGHT_SHIFT)
     other.send("FocusOut")
     ic.send("FocusIn")
     assert mode() == "keyboard-us"

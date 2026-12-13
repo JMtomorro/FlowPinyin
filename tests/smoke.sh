@@ -18,13 +18,16 @@ dbus-run-session --config-file="$repo/tests/bus.conf" -- bash -eu <<'TEST'
 [[ "$HOME" == /tmp/*/home || "$HOME" == "${TMPDIR:-/tmp}"/*/home ]]
 [[ "$DBUS_SESSION_BUS_ADDRESS" != *"/run/user/"* ]]
 run() { /usr/bin/python3 -I "$repo/dist/flowpinyin.pyz" "$@"; }
-run --version | grep -Fx 'FlowPinyin 1.2.0'
+run --version | grep -Fx 'FlowPinyin 1.2.1'
 mkdir -p "$XDG_CONFIG_HOME/fcitx5/conf" "$XDG_DATA_HOME/fcitx5/pinyin"
 touch "$HOME/keep-me"
 ln -s "$HOME/keep-me" "$HOME/.xinputrc"
 if run --dry-run; then exit 1; fi
 unlink "$HOME/.xinputrc"
 echo 'run_im ibus' > "$HOME/.xinputrc"
+# Simulate upgrading an existing left-Shift-only preset.
+printf '[Hotkey/TriggerKeys]\n0=Shift_L\n1=Control+space\n' > "$XDG_CONFIG_HOME/fcitx5/config"
+cp "$XDG_CONFIG_HOME/fcitx5/config" "$HOME/previous-config"
 echo 'PageSize=4' > "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 echo example > "$XDG_DATA_HOME/fcitx5/pinyin/user.history"
 echo synthetic > "$XDG_DATA_HOME/fcitx5/pinyin/flow-initials.tsv"
@@ -32,6 +35,7 @@ gsettings set org.gnome.settings-daemon.plugins.xsettings overrides "{'Gtk/Enabl
 run --dry-run >/dev/null
 [[ ! -e "$XDG_STATE_HOME/fcitx5-ubuntu-pinyin" ]]
 run --no-apt --no-model
+cmp "$repo/config/fcitx5/config" "$XDG_CONFIG_HOME/fcitx5/config"
 grep -qx '1=Right' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 grep -qx 'Prediction=False' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 grep -qx 'Font="Noto Sans CJK SC 11"' "$XDG_CONFIG_HOME/fcitx5/conf/classicui.conf"
@@ -78,6 +82,7 @@ grep -q '^py[[:space:]]拼音' "$history_dir/flow-initials.tsv"
 test "$(stat -c %a "$history_dir/flow-initials.tsv")" = 600
 sha256sum "$history_dir/flow-initials.tsv" "$history_dir/user.history" "$history_dir/user.dict" > "$HOME/history.sha256"
 run --restore "$folder"
+cmp "$HOME/previous-config" "$XDG_CONFIG_HOME/fcitx5/config"
 grep -qx 'PageSize=4' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 grep -qx 'run_im ibus' "$HOME/.xinputrc"
 sha256sum -c "$HOME/history.sha256"
