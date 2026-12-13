@@ -119,6 +119,21 @@ def exercise():
         assert ic.tap(key)[0] == ([], False)
     print("PASS cross-page selection in both directions and normal editing outside composition")
 
+    # Artificial fixtures only. Keep test records inside the temporary HOME.
+    ic.spell("nihap")
+    assert ic.candidates()[0][0] == "你好"
+    assert committed(*ic.tap(LEFT_SHIFT)) == "nihap"
+    ic.tap(LEFT_SHIFT)
+    ic.spell("py")
+    choices, _ = ic.candidates()
+    assert committed(*ic.tap(str(choices.index("拼音") + 1))) == "拼音"
+    ic.spell("pengyou")
+    assert committed(*ic.tap(" ")) == "朋友"
+    ic.spell("py")
+    assert ic.candidates()[0][0] == "拼音"
+    ic.tap(ESC)
+    print("PASS spelling correction, raw Shift and independent initial preference")
+
     ic.send("FocusOut")
     other = Context("test-two")
     assert mode() == "pinyin"

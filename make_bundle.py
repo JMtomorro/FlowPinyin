@@ -4,7 +4,7 @@
 from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
-from setup_pinyin import ADDONS, MODULES
+from setup_pinyin import ADDONS, MODULES, EXTRA_SOURCES
 
 BASE = Path(__file__).resolve().parent
 MAIN = b'''# SPDX-License-Identifier: GPL-3.0-or-later
@@ -24,6 +24,7 @@ def build():
              "config/im-launch.desktop", "config/fcitx5/config", "config/fcitx5/profile"]
     names += ["config/fcitx5/conf/" + addon + ".conf" for addon in ADDONS]
     names += ["modules/" + name + ext for name in MODULES for ext in (".cpp", ".conf.in")]
+    names += ["modules/" + name for name in EXTRA_SOURCES]
     names += ["theme/yaru-compact/" + name for name in
               ("theme.conf", "arrow.svg", "check.svg", "hover.svg", "next.svg",
                "previous.svg", "selected.svg", "surface.svg")]

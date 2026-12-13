@@ -5,6 +5,8 @@ import argparse
 from contextlib import contextmanager
 import hashlib
 import json
+import urllib.request
+import http.client
 import os
 from pathlib import Path
 import platform
@@ -14,20 +16,26 @@ import sys
 import tempfile
 import time
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home().resolve()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "fcitx5-ubuntu-pinyin"
 THEME = DATA / "fcitx5/themes/yaru-compact"
-MODULES = ("latin-direct", "click-select")
+MODULES = ("latin-direct", "click-select", "flow-correct")
+CORRECTION = HOME / ".local/lib/fcitx5-flow-correct"
+EXTRA_SOURCES = ("core.h", "scene.h", "ranking.h", "semantic.h", "initials.h", "make-index.cpp", "pack.py")
+MODEL = CORRECTION / "semantic.bin"
+MODEL_SHA = "7c4948d8f0ff59daa526877ee520d00231679115aacba09f92aa7dd1f4466878"
+MODEL_URL = ("https://huggingface.co/uer/chinese_roberta_L-4_H-256/resolve/"
+             "68d674689f3c9d425e5436149c8acece077187f1/")
 ADDONS = ("pinyin", "classicui", "chttrans", "cloudpinyin", "quickphrase", "punctuation")
 PACKAGES = """fcitx5 fcitx5-pinyin fcitx5-chinese-addons fcitx5-config-qt fcitx5-frontend-gtk2
 fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt5 fcitx5-frontend-qt6
 fcitx5-module-chttrans fcitx5-module-fullwidth fcitx5-module-pinyinhelper
 im-config fonts-noto-cjk librsvg2-common python3-gi g++ libfcitx5core-dev fcitx5-modules-dev
-libxcb1-dev libxcb-ewmh-dev""".split()
+libxcb1-dev libxcb-ewmh-dev libimecore-dev libime-bin libime-data libime-data-language-model ca-certificates""".split()
 
 
 def ensure(condition, message):
@@ -62,11 +70,55 @@ def build(name, work):
             "-lFcitx5Core", "-lFcitx5Config", "-lFcitx5Utils"]
     if name == "click-select":
         cmd.append("-lxcb")
+    if name == "flow-correct":
+        cmd.extend(["-I/usr/include/LibIME", "-O3", "-fno-math-errno", "-lIMECore", "-ldl"])
     subprocess.run(cmd, check=True)
     return output.read_bytes()
 
 
-def targets(work=None):
+def system_index(work):
+    """Create the correction index only from the system Pinyin dictionary."""
+    helper = work / "index"
+    subprocess.run(["g++", "-std=c++17", "-O2", "-I/usr/include/LibIME",
+                    "-I/usr/include/Fcitx5/Utils", str(ROOT / "modules/make-index.cpp"),
+                    "-o", str(helper), "-lIMECore", "-lFcitx5Utils"], check=True)
+    system = work / "system.txt"
+    subprocess.run(["libime_pinyindict", "-d", "/usr/share/libime/sc.dict", str(system)], check=True)
+    with system.open("rb") as f:
+        data = subprocess.check_output([str(helper)], stdin=f, env=dict(os.environ, LC_ALL="C"))
+    ensure(data.count(b"\n") > 5000, "系统拼音索引不完整，未修改配置。")
+    return data
+
+
+def supports_model():
+    flags = Path("/proc/cpuinfo")
+    if platform.machine() != "x86_64" or not flags.is_file():
+        return False
+    return {"avx2", "fma"} <= set(flags.read_text().split())
+
+
+def model_data(work):
+    installed = read(MODEL)
+    if digest(installed) == MODEL_SHA:
+        print("已验证并复用本机中文模型。")
+        return installed
+    print("正在从 Hugging Face 获取约 35 MB 的中文模型并校验。", flush=True)
+    for filename, size in [("vocab.txt", 109540), ("flax_model.msgpack", 35152065)]:
+        with urllib.request.urlopen(MODEL_URL + filename, timeout=60) as response:
+            ensure(response.url.startswith("https://"), "模型需要通过 HTTPS 下载。")
+            data = response.read(size + 1)
+        ensure(len(data) == size, "模型下载不完整。")
+        (work / filename).write_bytes(data)
+    # pack.py verifies both pinned SHA-256 digests before decoding any tensor.
+    packed = work / "semantic.bin"
+    subprocess.run(["/usr/bin/python3", "-I", "-B", str(ROOT / "modules/pack.py"),
+                    str(work), str(packed)], check=True, stdout=subprocess.DEVNULL)
+    data = packed.read_bytes()
+    ensure(digest(data) == MODEL_SHA, "本地模型校验失败。")
+    return data
+
+
+def targets(work=None, no_model=False):
     """Only enumerate known files. The user's Pinyin data directory is never used."""
     payload = {
         HOME / ".xinputrc": (ROOT / "config/xinputrc").read_bytes(),
@@ -85,6 +137,19 @@ def targets(work=None):
         payload[module_dir / (name + ".cpp")] = (ROOT / "modules" / (name + ".cpp")).read_bytes()
         template = (ROOT / "modules" / (name + ".conf.in")).read_text()
         payload[DATA / "fcitx5/addon" / (name + ".conf")] = template.replace("@LIBRARY@", str(library)).encode()
+    for name in EXTRA_SOURCES:
+        payload[CORRECTION / name] = (ROOT / "modules" / name).read_bytes()
+    payload[CORRECTION / "words.tsv"] = system_index(work) if work else None
+    if not no_model:
+        if not work:
+            payload[MODEL] = None
+        elif supports_model():
+            try:
+                payload[MODEL] = model_data(work)
+            except (OSError, http.client.HTTPException, RuntimeError, subprocess.CalledProcessError) as exc:
+                print("未安装新语义模型。基础纠错和简拼学习仍可用，联网后重试安装即可。", type(exc).__name__)
+        else:
+            print("处理器不支持模型所需的 AVX2 和 FMA，启用本地词语搭配和简拼学习。")
     return payload
 
 
@@ -162,7 +227,7 @@ def controller(method, *args):
 def session_change(paths):
     """Prevent the previous process from rewriting its old profile on exit."""
     active = fcitx_running()
-    restart = active and any(path == CFG / "fcitx5/profile" or path.suffix == ".so"
+    restart = active and any(path == CFG / "fcitx5/profile" or path.suffix in (".so", ".tsv", ".bin")
                              or path.parent == DATA / "fcitx5/addon" for path in paths)
     if restart:
         controller("Save")
@@ -252,6 +317,15 @@ def report():
     problems = []
     for path, expected in targets().items():
         data = read(path)
+        if path == MODEL:
+            if not data or not supports_model():
+                print("当前使用基础纠错，未启用可选语义模型。")
+            elif digest(data) == MODEL_SHA:
+                print("中文语义模型校验通过。")
+            else:
+                print("模型与发布版不一致，请重新安装。")
+                problems.append(path)
+            continue
         if not data:
             print("缺少", path)
             problems.append(path)
@@ -269,6 +343,7 @@ def main():
     mode.add_argument("--dry-run", action="store_true", help="只列出安装计划")
     mode.add_argument("--check", action="store_true", help="检查文件及当前会话")
     mode.add_argument("--restore", metavar="BACKUP", help="从指定备份还原")
+    parser.add_argument("--no-model", action="store_true", help="跳过模型下载，保留已安装的模型")
     parser.add_argument("--no-apt", action="store_true", help="使用已准备好的依赖")
     parser.add_argument("--allow-untested", action="store_true", help="允许在其他 Ubuntu 版本试用")
     args = parser.parse_args()
@@ -279,11 +354,13 @@ def main():
     if args.restore:
         restore(args.restore)
         return 0
-    plan = targets()
+    plan = targets(no_model=args.no_model)
     for path in plan:
         read(path)
     if args.dry_run:
         print("未写入任何文件。默认安装时会检查以下缺少的依赖", *missing_packages())
+        if not args.no_model:
+            print("支持 AVX2 和 FMA 的 x86-64 电脑会尝试下载并校验中文模型，约 35 MB。")
         print("GNOME XSettings 中将设置 Gtk/IMModule 为 fcitx。目标文件如下")
         for path in plan:
             print(path)
@@ -302,9 +379,9 @@ def main():
     if not args.no_apt:
         install_deps()
     previous_gtk = gtk_override()
-    print("正在本机编译大写直通与鼠标选词模块…", flush=True)
+    print("正在本机编译大写直通、鼠标选词和纠错模块，生成系统词典索引…", flush=True)
     with tempfile.TemporaryDirectory() as build_dir:
-        desired = targets(Path(build_dir))
+        desired = targets(Path(build_dir), no_model=args.no_model)
     if fcitx_running():
         controller("Save")
     changes = {path: data for path, data in desired.items() if setting_hash(path, read(path)) != setting_hash(path, data)}

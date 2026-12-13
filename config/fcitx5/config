@@ -42,4 +42,4 @@ DisabledAddons=
 PreloadInputMethod=True
 AllowInputMethodForPassword=False
 ShowPreeditForPassword=False
-AutoSavePeriod=30
+AutoSavePeriod=5

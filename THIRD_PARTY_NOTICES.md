@@ -10,7 +10,7 @@ available under the GNU General Public License, version 3 or any later version
 (`GPL-3.0-or-later`). See [LICENSE](LICENSE). The exception below retains
 its original license. The software is provided without warranty.
 
-The Python ZIP application includes the source for its installer, the two
+The Python ZIP application includes the source for its installer, the three
 C++ modules, configuration templates, SVG artwork, this notice and both
 license texts. Use `python3 -m zipfile -e flowpinyin.pyz unpacked`
 to inspect them. Build and test scripts are included in the source repository.
@@ -40,3 +40,17 @@ System packages, shared libraries, fonts, upstream dictionaries and personal
 language data are not shipped here. System packages retain their own licenses.
 This independent community project is not affiliated with or endorsed by
 Fcitx, Canonical, Microsoft or OpenAI.
+
+
+## Optional local language model
+
+The default installer on compatible CPUs fetches the vocabulary and Flax
+weights of [UER Chinese RoBERTa, 4 layers, 256 hidden units](https://huggingface.co/uer/chinese_roberta_L-4_H-256/tree/68d674689f3c9d425e5436149c8acece077187f1)
+from the UER project on Hugging Face. The model card credits UER and
+CLUECorpusSmall. The installer checks the pinned SHA-256 values before
+conversion. The weights, tokenizer data, converted model and generated
+libime index are excluded from this repository and the ZIP application.
+The project license applies to our conversion and inference code only.
+Consult the upstream terms before redistributing model data.
+Use `--no-model` to skip the model download. Typing never calls a remote
+inference service.

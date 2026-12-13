@@ -18,7 +18,7 @@ dbus-run-session --config-file="$repo/tests/bus.conf" -- bash -eu <<'TEST'
 [[ "$HOME" == /tmp/*/home || "$HOME" == "${TMPDIR:-/tmp}"/*/home ]]
 [[ "$DBUS_SESSION_BUS_ADDRESS" != *"/run/user/"* ]]
 run() { /usr/bin/python3 -I "$repo/dist/flowpinyin.pyz" "$@"; }
-run --version | grep -Fx 'FlowPinyin 1.0.0'
+run --version | grep -Fx 'FlowPinyin 1.1.0'
 mkdir -p "$XDG_CONFIG_HOME/fcitx5/conf" "$XDG_DATA_HOME/fcitx5/pinyin"
 touch "$HOME/keep-me"
 ln -s "$HOME/keep-me" "$HOME/.xinputrc"
@@ -27,19 +27,20 @@ unlink "$HOME/.xinputrc"
 echo 'run_im ibus' > "$HOME/.xinputrc"
 echo 'PageSize=4' > "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 echo example > "$XDG_DATA_HOME/fcitx5/pinyin/user.history"
+echo synthetic > "$XDG_DATA_HOME/fcitx5/pinyin/flow-initials.tsv"
 gsettings set org.gnome.settings-daemon.plugins.xsettings overrides "{'Gtk/EnableAnimations': <false>}"
 run --dry-run >/dev/null
 [[ ! -e "$XDG_STATE_HOME/fcitx5-ubuntu-pinyin" ]]
-run --no-apt
+run --no-apt --no-model
 grep -qx '1=Right' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 grep -qx 'Prediction=False' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 grep -qx 'Font="Noto Sans CJK SC 11"' "$XDG_CONFIG_HOME/fcitx5/conf/classicui.conf"
-for module in latin-direct click-select; do
+for module in latin-direct click-select flow-correct; do
     test -s "$HOME/.local/lib/fcitx5-$module/lib$module.so"
     grep -Fxq "Library=$HOME/.local/lib/fcitx5-$module/lib$module" "$XDG_DATA_HOME/fcitx5/addon/$module.conf"
 done
 printf '\n# Example of a translated Fcitx comment\n' >> "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
-bash "$repo/install.sh" --no-apt
+bash "$repo/install.sh" --no-apt --no-model
 mapfile -t backups < <(find "$XDG_STATE_HOME/fcitx5-ubuntu-pinyin" -name backup.json)
 [[ ${#backups[@]} == 1 ]]
 folder="$(dirname "${backups[0]}")"
@@ -53,6 +54,10 @@ sed -i '$d' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 # starting the real Pinyin engine, which writes binary learning data.
 history_dir="$XDG_DATA_HOME/fcitx5/pinyin"
 grep -qx example "$history_dir/user.history"
+grep -qx synthetic "$history_dir/flow-initials.tsv"
+unlink "$history_dir/flow-initials.tsv"
+test -s "$HOME/.local/lib/fcitx5-flow-correct/words.tsv"
+test ! -e "$HOME/.local/lib/fcitx5-flow-correct/semantic.bin"
 unlink "$history_dir/user.history"
 set +u
 . /etc/profile.d/im-config_wayland.sh
@@ -69,12 +74,16 @@ wait "$daemon"
 trap - EXIT
 test -s "$history_dir/user.history"
 test -s "$history_dir/user.dict"
-sha256sum "$history_dir/user.history" "$history_dir/user.dict" > "$HOME/history.sha256"
+grep -q '^py[[:space:]]拼音' "$history_dir/flow-initials.tsv"
+test "$(stat -c %a "$history_dir/flow-initials.tsv")" = 600
+sha256sum "$history_dir/flow-initials.tsv" "$history_dir/user.history" "$history_dir/user.dict" > "$HOME/history.sha256"
 run --restore "$folder"
 grep -qx 'PageSize=4' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 grep -qx 'run_im ibus' "$HOME/.xinputrc"
 sha256sum -c "$HOME/history.sha256"
 [[ ! -e "$XDG_DATA_HOME/fcitx5/addon/click-select.conf" ]]
+[[ ! -e "$XDG_DATA_HOME/fcitx5/addon/flow-correct.conf" ]]
+[[ ! -e "$HOME/.local/lib/fcitx5-flow-correct/words.tsv" ]]
 [[ "$(gsettings get org.gnome.settings-daemon.plugins.xsettings overrides)" = "{'Gtk/EnableAnimations': <false>}" ]]
 echo "PASS install, repeat, conflict detection, rollback and user history"
 TEST

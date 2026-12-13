@@ -25,6 +25,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            libimecore-dev libime-bin libime-data libime-data-language-model \
             g++ libfcitx5core-dev fcitx5-modules-dev libxcb1-dev libxcb-ewmh-dev \
             fcitx5 fcitx5-pinyin fcitx5-chinese-addons fcitx5-frontend-gtk3 \
             fcitx5-module-chttrans fcitx5-module-fullwidth fcitx5-module-pinyinhelper \

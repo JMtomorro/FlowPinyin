@@ -1,5 +1,16 @@
 # 版本记录 · Changelog
 
+## v1.1.0 · 2026-12-13
+
+- 增加畅拼纠错模块 0.3.1。处理部分错键、漏键和同音词，保留 Shift 英文直出及原候选。仅调整尚未提交的输入。
+- 简拼选词独立学习。手动用 `py` 选中「拼音」后，全拼输入「朋友」不会直接覆盖该偏好。原生词库自动保存间隔改为 5 分钟。
+- 安装器从系统词典创建索引，按处理器能力获取并校验可选中文模型。支持 `--no-model`。安装、更新和恢复都保留本机已有的词库和简拼偏好。
+- 打包仅使用明确列出的源文件。新增纠错、简拼与恢复测试。
+
+Adds FlowPinyin correction 0.3.1, separate initial-code preferences and optional
+on-device sentence scoring. Builds the index from Ubuntu's system dictionary.
+User selections and learning data stay on the local computer.
+
 ## v1.0.0 · 2026-12-12
 
 首个公开版本面向 Ubuntu 24.04 LTS、GNOME、Wayland 和 Fcitx 5.1.7。

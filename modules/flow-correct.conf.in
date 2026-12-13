@@ -1,0 +1,13 @@
+[Addon]
+Name=FlowPinyin local spelling correction
+Name[zh_CN]=畅拼 · 离线上下文纠错
+Comment=Prioritize high confidence corrections before commitment in Pinyin
+Comment[zh_CN]=结合本地语境调整首选，保留原生选词学习和原候选
+Category=Module
+Version=0.3.1
+Type=SharedLibrary
+Library=@LIBRARY@
+OnDemand=False
+Configurable=False
+[Addon/Dependencies]
+0=core:5.1.7

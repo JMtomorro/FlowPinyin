@@ -15,3 +15,17 @@ user.dict*
 user.history*
 cached_layouts
 .DS_Store
+# Private learning data, generated dictionary, model files and backups
+flow-initials*
+*.dict*
+*.history*
+*.tsv
+*.bin
+*.msgpack
+*.safetensors
+*.sqlite*
+*.db
+backup.json
+backup*/
+*-[Ss]napshot/
+flowpinyin-before-*/

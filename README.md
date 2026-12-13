@@ -6,9 +6,9 @@
 
 ![输入 ganghao 时，第一项「刚好」保持橙色高亮，右侧是翻页按钮](docs/candidates.png)
 
-畅拼是一套基于 [Fcitx 5](https://github.com/fcitx/fcitx5) 和[自带拼音引擎](https://github.com/fcitx/fcitx5-chinese-addons)的输入方案。它把从 Windows 微软拼音迁移到 Ubuntu 时常用的按键、候选框和本地学习配置放在一起，配有两个小型 C++ 模块和可回退的安装器。
+畅拼是一套基于 [Fcitx 5](https://github.com/fcitx/fcitx5) 和[自带拼音引擎](https://github.com/fcitx/fcitx5-chinese-addons)的输入方案。它把从 Windows 微软拼音迁移到 Ubuntu 时常用的按键、候选框和本地学习配置放在一起，配有三个本地 C++ 模块和可回退的安装器。
 
-目标环境为 **Ubuntu 24.04 LTS · GNOME · Wayland**。首版在 Ubuntu 24.04.4、Fcitx 5.1.7、拼音 5.1.3、x86-64 环境中验证。安装器的提示为中文。
+目标环境为 **Ubuntu 24.04 LTS · GNOME · Wayland**。1.1.0 在 Ubuntu 24.04.4、Fcitx 5.1.7、拼音 5.1.3、x86-64 环境中验证。安装器的提示为中文。
 
 ## 先试这三件事
 
@@ -16,7 +16,22 @@
 2. 中文状态下输入 `hello`，轻按左 Shift。原样输入 `hello`，同时切回英文。按住 Shift 输入大写字母仍可使用。
 3. 输入 `ganghao`。用 → 移动到第 7 项，再按一下到下一页第 1 项。按 ← 回到前一页末尾。没有候选框时，两键仍然移动文本光标。
 
-## 安装
+## 一键安装
+
+在 Ubuntu 24.04 GNOME Wayland 的终端里粘贴下面整段。安装器会下载到临时目录，校验通过后启动。新机器缺少依赖时需要输入一次系统管理员密码。安装完成后请保存工作并注销，再重新登录。
+
+```bash
+(
+  set -e
+  cd "$(mktemp -d)"
+  base=https://raw.githubusercontent.com/JMtomorro/FlowPinyin/main/dist
+  wget -q --show-progress "$base/flowpinyin.pyz" "$base/SHA256SUMS"
+  sha256sum -c SHA256SUMS
+  /usr/bin/python3 -I flowpinyin.pyz
+)
+```
+
+### 手动下载和安装
 
 在 Ubuntu 图形桌面登录后，下载 [flowpinyin.pyz](https://github.com/JMtomorro/FlowPinyin/raw/refs/heads/main/dist/flowpinyin.pyz) 和 [SHA256SUMS](https://github.com/JMtomorro/FlowPinyin/raw/refs/heads/main/dist/SHA256SUMS)，放到同一个空文件夹，打开该目录的终端。保留两个文件的原名。
 
@@ -29,6 +44,20 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 - 请用普通用户运行。只有缺少依赖时才调用 sudo，让 APT 更新索引、安装输入法、字体及编译依赖。安装器禁止 APT 移除软件包，不执行全系统升级，保留 IBus。
 - 安装前保存未确认的输入。需要更换模块或输入法列表时，安装器会保存数据并重启正在运行的 Fcitx5。普通设置变更会重新加载配置。
 - 安装完保存工作，**注销并重新登录一次**，让应用继承新环境。无需重启电脑。
+
+## 纠错和简拼记忆
+
+1.1.0 内含纠错模块 0.3.1。输入 `nihap` 时，可以优先显示「你好」。如果想保留原来的字母，轻按左 Shift。只有未上屏的候选会改变。
+
+- 全拼确认一个长词后，在同一次运行中输入其首字母试试。例如先用全拼选中「自动化」，再输入 `zdh`。识别到对应的原生候选时，畅拼会优先显示它。
+- 用 2 至 8 个音节的简拼确认喜欢的词，偏好会保存到本机。例如用 `py` 选「拼音」，全拼输入 `pengyou` 仍能打「朋友」。习惯改变时，用同一个简拼重新选词即可。
+- 普通编辑框允许时，纠错模块临时使用光标左侧最多 16 个、右侧最多 10 个连续汉字。应用不提供上下文时可用线索更少。模型可能选错，按数字或方向键可以换回原候选。应用标记为密码或敏感的输入框跳过纠错和额外学习。
+
+### 安装时的联网范围
+
+安装器会用 Ubuntu 的系统拼音词典生成索引。支持 AVX2 和 FMA 的 x86-64 机器首次安装时会通过 HTTPS 从 [Hugging Face 上的 UER 模型仓库](https://huggingface.co/uer/chinese_roberta_L-4_H-256) 下载约 35 MB 的固定版本词表和权重，验证 SHA-256 后在本机转换。再次安装会复用校验通过的模型。输入过程离线运行。
+
+可以用 `--no-model` 跳过模型下载，保留已经安装的模型。若下载失败或处理器不支持，拼写纠错、基础搭配排序和简拼学习仍可使用。下载失败时可联网后重跑安装器。
 
 ## 操作习惯
 
@@ -62,9 +91,10 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 
 ## 改动范围和隐私
 
-- [安装器](setup_pinyin.py)先在本机编译 [latin-direct](modules/latin-direct.cpp) 和 [click-select](modules/click-select.cpp)，再备份和写入当前用户的配置、主题、模块、`~/.xinputrc`、用户环境及同名 `im-launch.desktop` 启动项。输入法顺序为美式键盘、拼音。安装会替换同名配置文件，包括其中自行修改的设置。
+- [安装器](setup_pinyin.py)先在本机编译 [latin-direct](modules/latin-direct.cpp)、[click-select](modules/click-select.cpp) 和 [flow-correct](modules/flow-correct.cpp)，再备份和写入当前用户的配置、主题、模块、`~/.xinputrc`、用户环境及同名 `im-launch.desktop` 启动项。输入法顺序为美式键盘、拼音。安装会替换同名配置文件，包括其中自行修改的设置。
 - GNOME XSettings 中只更新 `Gtk/IMModule`，保留其他键。Qt 使用 `QT_IM_MODULE=fcitx`，XIM 使用 `XMODIFIERS=@im=fcitx`。原生 GTK 3/4 优先使用 Wayland 协议，安装器不会全局写入 `GTK_IM_MODULE` 或修改 `/etc/environment`。
 - 不调整系统字体、桌面缩放和鼠标速度。安装包不含预编译模块、个人词库、输入历史或登录信息。安装和恢复都会保留本机词库，换机后从新环境的选词重新学习。
+- 本机个人数据包括 `user.dict`、`user.history` 和 `flow-initials.tsv`。新简拼表只保存简拼、汉字词和权重，权限为 0600。不上传输入内容，也不会同步任何个人学习记录。
 
 ## 检查和恢复
 

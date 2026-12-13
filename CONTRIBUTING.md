@@ -16,7 +16,7 @@ python3 -I -B tests/check_bundle.py
 bash tests/smoke.sh
 ```
 
-The dry run lists missing packages. Build and test on Ubuntu 24.04 with the packages listed by [the installer](setup_pinyin.py), the GNOME XSettings schema, `dbus-run-session` and `gdbus`. The tests never invoke sudo or APT. Rebuild the archive after changing its inputs. Use the Ubuntu 24.04 system Python and zlib for byte comparisons.
+The dry run lists missing packages. Build and test on Ubuntu 24.04 with the packages listed by [the installer](setup_pinyin.py), the GNOME XSettings schema, `dbus-run-session` and `gdbus`. The smoke test uses `--no-model` and never invokes sudo or APT. To check the optional model, run a normal install in a disposable desktop profile and verify `--check` reports a valid model. Rebuild the archive after changing its inputs. Use the Ubuntu 24.04 system Python and zlib for byte comparisons.
 
 - `make_bundle.py` 只打包明确列出的源码、配置、主题和许可文件。修改其中的内容后，请同时更新 `dist/` 下的安装包和校验文件。
 - `tests/check_bundle.py` 比对安装包、源码、许可和校验值，并检查仓库内的文档链接。
@@ -40,6 +40,6 @@ For manual validation, try GNOME Wayland and XWayland clients separately. Record
 
 ## 提交更改 · Pull requests
 
-每次提交尽量解决一个明确问题，说明用户能看到的变化和测试方法。只提交项目文件，保留上游许可和改动记录。请勿上传实际的用户配置目录、备份、个人词库、密钥或预编译模块。
+每次提交尽量解决一个明确问题，说明用户能看到的变化和测试方法。只提交项目文件，保留上游许可和改动记录。请勿上传实际的用户配置目录、备份、个人词库、密钥或预编译模块。个人简拼表、生成的词典索引和模型文件也不得进入仓库或安装包。
 
 Keep each change focused and document its tests. Please include only material you have the right to contribute under the applicable [project licenses](THIRD_PARTY_NOTICES.md).
