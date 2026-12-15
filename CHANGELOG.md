@@ -1,5 +1,14 @@
 # 版本记录 · Changelog
 
+## v1.3.2 · 2026-12-15
+
+- GNOME Wayland 登录后检查当前会话，确认 IBus 兼容服务由同一个 Fcitx5 进程提供时，补全缺失或为空的地址文件。新增只读检查 `--check-session` 和当次修复 `--fix-session`。
+- WPS 演示修复覆盖正文和「另存为」。对结构匹配的已登记 Python 启动器，备份并修复共享的 `profile()`，兼容通过其他脚本直接调用的情形。
+- 新增隔离测试，验证 GNOME IBus 和旧版 Qt 两条通道都能提交中文，并检查重复执行、冲突保护和回退。
+
+Adds a one-time GNOME login check and repairs supported shared WPS launchers.
+The isolated tests commit Chinese text through both the IBus and Qt interfaces.
+
 ## v1.3.1 · 2026-12-15
 
 - 安装和升级时自动修复受支持的 WPS 演示独立会话入口，解决「另存为」文件名只能输入英文的问题。普通 WPS 入口保持不变。

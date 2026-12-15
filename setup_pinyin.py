@@ -19,7 +19,7 @@ import sys
 import tempfile
 import time
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home().resolve()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
@@ -125,6 +125,7 @@ def model_data(work):
 # need special handling. No blanket changes to WPS, Qt or the login environment.
 APPS = DATA / "applications"
 WPS_HELPER = HOME / ".local/lib/flowpinyin/wps-ime.sh"
+SESSION_HELPER = WPS_HELPER.with_name("session.py")
 WPS_PREFIX = f'/bin/sh "{WPS_HELPER}" '.encode()
 
 
@@ -143,7 +144,75 @@ def private_wpp(args):
             and args[1] == "--" and args[2] in ("/usr/bin/wpp", "wpp"))
 
 
-def needs_wps_helper(command):
+def private_calls(tree):
+    aliases = {alias.asname or "subprocess" for node in tree.body if isinstance(node, ast.Import)
+               for alias in node.names if alias.name == "subprocess"}
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name) and node.func.value.id in aliases
+                and node.func.attr in ("run", "Popen", "call", "check_call") and node.args
+                and isinstance(node.args[0], (ast.List, ast.Tuple))):
+            prefix = [item.value for item in node.args[0].elts[:3] if isinstance(item, ast.Constant)]
+            if len(prefix) == 3 and private_wpp(prefix):
+                yield node
+
+
+def wps_profile(source):
+    """Also cover callers that import a registered launcher's profile() directly."""
+    if b"FCITX_DBUS_ADDRESS" in source or b"_flowpinyin_" in source:
+        return None
+    tree = ast.parse(source)
+    definitions = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "profile"]
+    if len(definitions) != 1 or not any(
+            isinstance(n, ast.ImportFrom) and n.module == "pathlib" and n.level == 0
+            and any(a.name == "Path" and not a.asname for a in n.names) for n in tree.body):
+        return None
+    if not any(any(k.arg == "env" and ast.unparse(k.value) == "env" for k in n.keywords)
+               for n in private_calls(tree)):
+        return None
+    if not any(isinstance(n, ast.Assign) and len(n.targets) == 1 and ast.unparse(n.targets[0]) == "env"
+               and isinstance(n.value, ast.Call) and ast.unparse(n.value.func) == "profile"
+               for n in ast.walk(tree)):
+        return None
+    body = definitions[0].body
+    if len(body) < 3:
+        return None
+    assign, loop, ret = body[-3:]
+    if not (isinstance(assign, ast.Assign) and len(assign.targets) == 1
+            and ast.unparse(assign.targets[0]) == "env" and isinstance(assign.value, ast.Call)
+            and ast.unparse(assign.value.func) == "dict" and len(assign.value.args) == 1
+            and ast.unparse(assign.value.args[0]) == "os.environ"
+            and {"HOME", "XDG_CONFIG_HOME"} <= {k.arg for k in assign.value.keywords}
+            and isinstance(loop, ast.For) and isinstance(loop.target, ast.Name)
+            and isinstance(loop.iter, (ast.Tuple, ast.List)) and not loop.orelse
+            and any(isinstance(k, ast.Constant) and k.value == "DBUS_SESSION_BUS_ADDRESS"
+                    for k in loop.iter.elts)
+            and len(loop.body) == 1 and ast.unparse(loop.body[0]) == f"env.pop({loop.target.id}, None)"
+            and ast.unparse(ret) == "return env"):
+        return None
+    lines = source.splitlines(keepends=True)
+    if not lines[loop.lineno - 1].startswith(b"    for ") or loop.col_offset != 4:
+        return None
+    block = b"""    # FlowPinyin: keep the desktop IM connected for direct profile() callers.
+    if (env.get('QT_IM_MODULE') or 'fcitx') in ('fcitx', 'fcitx5') and not env.get('FCITX_DBUS_ADDRESS'):
+        _flowpinyin_runtime = env.get('XDG_RUNTIME_DIR')
+        _flowpinyin_bus = Path(_flowpinyin_runtime) / 'bus' if _flowpinyin_runtime else None
+        if _flowpinyin_bus and _flowpinyin_bus.is_socket() and _flowpinyin_bus.stat().st_uid == os.getuid():
+            env['FCITX_DBUS_ADDRESS'] = 'unix:path=' + str(_flowpinyin_bus)
+        elif env.get('DBUS_SESSION_BUS_ADDRESS'):
+            env['FCITX_DBUS_ADDRESS'] = env['DBUS_SESSION_BUS_ADDRESS']
+        if env.get('FCITX_DBUS_ADDRESS') and not env.get('QT_IM_MODULE'):
+            env['QT_IM_MODULE'] = 'fcitx'
+"""
+    if lines[loop.lineno - 1].endswith(b"\r\n"):
+        block = block.replace(b"\n", b"\r\n")
+    lines.insert(loop.lineno - 1, block)
+    result = b"".join(lines)
+    compile(result, "<wps-profile>", "exec")
+    return result if len(result) <= 65536 else None
+
+
+def needs_wps_helper(command, profiles=None):
     """Inspect only literal commands. Never import or execute user launchers."""
     args = shlex.split(command.decode("utf-8"))
     if private_wpp(args):
@@ -159,23 +228,16 @@ def needs_wps_helper(command):
     source = script.read_bytes()
     if b"dbus-run-session" not in source or b"FCITX_DBUS_ADDRESS" in source:
         return False
-    # The custom launcher must pass through the environment before starting
-    # WPP. Do not modify the launcher's Python source or any presentation.
-    tree = ast.parse(source)
-    aliases = {alias.asname or "subprocess" for node in tree.body if isinstance(node, ast.Import)
-               for alias in node.names if alias.name == "subprocess"}
-    for node in ast.walk(tree):
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name) and node.func.value.id in aliases
-                and node.func.attr in ("run", "Popen", "call", "check_call") and node.args
-                and isinstance(node.args[0], (ast.List, ast.Tuple))):
-            prefix = [item.value for item in node.args[0].elts[:3] if isinstance(item, ast.Constant)]
-            if len(prefix) == 3 and private_wpp(prefix):
-                return True
-    return False
+    if not any(private_calls(ast.parse(source))):
+        return False
+    if profiles is not None:
+        patched = wps_profile(source)
+        if patched is not None:
+            profiles[script] = patched
+    return True
 
 
-def wps_entry(data, *, validate_command=True):
+def wps_entry(data, *, validate_command=True, profiles=None):
     group = None
     fields = {}
     lines = data.splitlines(keepends=True)
@@ -193,11 +255,13 @@ def wps_entry(data, *, validate_command=True):
         return None
     index, command = fields[b"Exec"]
     if command.startswith(WPS_PREFIX):
+        if profiles is not None:
+            needs_wps_helper(command[len(WPS_PREFIX):], profiles)
         return data
     icon = fields.get(b"Icon", (0, b""))[1].lower()
     if not any(s in command.lower() + b" " + icon for s in (b"wpp", b"wps", b"kingsoft")):
         return None
-    if validate_command and not needs_wps_helper(command):
+    if validate_command and not needs_wps_helper(command, profiles):
         return None
     lines[index] = b"Exec=" + WPS_PREFIX + lines[index][5:]
     return b"".join(lines)
@@ -205,13 +269,14 @@ def wps_entry(data, *, validate_command=True):
 
 def wps_plan():
     result = {}
+    profiles = {}
     if not APPS.is_dir():
         return result
     for entry in sorted(APPS.glob("*.desktop")):
         if not local_file(entry, 65536):
             continue
         try:
-            contents = wps_entry(entry.read_bytes())
+            contents = wps_entry(entry.read_bytes(), profiles=profiles)
         except (OSError, SyntaxError, ValueError, RecursionError):
             continue
         if contents:
@@ -221,12 +286,21 @@ def wps_plan():
                "用户目录包含无法安全写入桌面入口的字符，已停止。")
         helper = (ROOT / "config/wps-ime.sh").read_bytes()
         ensure(read(WPS_HELPER) in (None, helper), "同名 WPS 辅助文件已存在且内容不同，已保留。")
-        return {WPS_HELPER: helper, **result}
+        # Validate desktop entries against the original script before patching it.
+        return {WPS_HELPER: helper, **result, **profiles}
     return result
 
 
 def wps_path(path):
-    return path == WPS_HELPER or (path.parent == APPS and path.suffix == ".desktop")
+    return (path == WPS_HELPER or (path.parent == APPS and path.suffix == ".desktop")
+            or (path.suffix == ".py" and path.is_relative_to(DATA)
+                and path not in (SESSION_HELPER, CORRECTION / "pack.py")))
+
+
+def patched_wps(path, original, restoring=False):
+    if path.suffix == ".py":
+        return wps_profile(original)
+    return wps_entry(original, validate_command=not restoring)
 
 
 def write_target(path, data):
@@ -234,7 +308,7 @@ def write_target(path, data):
         ensure(read(path) in (None, data), "WPS 辅助文件已变更，未替换。")
         mode = 0o600
     elif wps_path(path):
-        ensure(local_file(path, 65536) and wps_entry(read(path)) == data,
+        ensure(local_file(path, 65536) and patched_wps(path, read(path)) == data,
                f"WPS 入口已发生变化，未替换 {path}")
         mode = stat.S_IMODE(path.stat().st_mode) & 0o777
     else:
@@ -264,6 +338,7 @@ def fix_wps():
 def targets(work=None, no_model=False, *, include_wps=True):
     """Only enumerate known files. The user's Pinyin data directory is never used."""
     payload = {
+        SESSION_HELPER: (ROOT / "config/session.py").read_bytes(),
         HOME / ".xinputrc": (ROOT / "config/xinputrc").read_bytes(),
         CFG / "autostart/im-launch.desktop": (ROOT / "config/im-launch.desktop").read_bytes(),
         CFG / "environment.d/99-fcitx5-ubuntu-pinyin.conf": (ROOT / "config/environment.conf").read_bytes(),
@@ -436,7 +511,7 @@ def restore(folder, rollback=False):
         ensure(digest(original) == item["old"], f"备份校验失败 {path}")
         if wps_path(path) and path != WPS_HELPER:
             ensure(original and local_file(path, 65536), f"WPS 入口已变更 {path}")
-            wrapped = wps_entry(original, validate_command=False)
+            wrapped = patched_wps(path, original, restoring=True)
             ensure(wrapped and wrapped != original and digest(wrapped) == item["new"],
                    "WPS 入口备份校验失败。")
         content = read(path)
@@ -472,6 +547,16 @@ def restore(folder, rollback=False):
         print("请保存工作，注销后重新登录一次。无需重启电脑。")
 
 
+def check_session(fix=False):
+    command = ["/usr/bin/python3", "-I", "-B", str(ROOT / "config/session.py")]
+    return subprocess.call(command + (["--fix"] if fix else []))
+
+
+def post_install():
+    if fcitx_running() and check_session(fix=True):
+        print("请在重新登录后用 --check-session 复查桌面连接。")
+
+
 def report():
     print("Fcitx5 运行中" if fcitx_running() else "未发现运行中的 Fcitx5")
     for key in ("XDG_SESSION_TYPE", "GTK_IM_MODULE", "QT_IM_MODULE", "XMODIFIERS"):
@@ -495,8 +580,9 @@ def report():
         elif expected is not None and setting_hash(path, expected) != setting_hash(path, data):
             print("与预设有差异", path)
             problems.append(path)
+    failed = fcitx_running() and check_session()
     print("仅检查文件、WPS 独立入口与会话。个人词库不在检查范围内。")
-    return int(bool(problems))
+    return int(bool(problems) or bool(failed))
 
 
 def main():
@@ -505,6 +591,8 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="只列出安装计划")
     mode.add_argument("--check", action="store_true", help="检查文件及当前会话")
+    mode.add_argument("--check-session", action="store_true", help="只检查当前 GNOME 和 Qt 输入法连接")
+    mode.add_argument("--fix-session", action="store_true", help="补全当前会话缺失的 GNOME 输入法地址")
     mode.add_argument("--fix-wps", action="store_true", help="只修复匹配的 WPS 演示独立会话入口")
     mode.add_argument("--words", choices=("enable", "update", "status", "pause", "disable", "rollback"),
                       help="管理可选的公共词典，独立于安装和个人词库")
@@ -515,6 +603,8 @@ def main():
     args = parser.parse_args()
     ensure(os.geteuid() != 0, "请用普通用户运行安装器，去掉命令开头的 sudo。")
     os.umask(0o077)
+    if args.check_session or args.fix_session:
+        return check_session(args.fix_session)
     if args.fix_wps:
         return fix_wps()
     if args.words:
@@ -558,6 +648,7 @@ def main():
     changes = {path: data for path, data in desired.items() if setting_hash(path, read(path)) != setting_hash(path, data)}
     if not changes and previous_gtk == "fcitx":
         print("配置与预设一致，无需重复安装。")
+        post_install()
         return 0
     with session_change(changes):
         # Take the snapshot after the daemon has finished saving its state.
@@ -575,6 +666,7 @@ def main():
             restore(folder, rollback=True)
             raise
     print("已安装并核对", len(desired), "个文件。个人词库已保留。")
+    post_install()
     if any(wps_path(path) for path in changes):
         print("已修复 WPS 演示独立会话的中文输入，相关入口已备份。")
     print("请保存工作，注销后重新登录一次。无需重启电脑。")

@@ -27,7 +27,7 @@ def exercise(home):
                QT_IM_MODULE="fcitx", FCITX_DBUS_ADDRESS="", DBUS_SESSION_BUS_ADDRESS="unix:path=/desktop")
 
     def install(*args, ok=True):
-        result = subprocess.run([PYTHON, "-I", BUNDLE, *args], env=env, capture_output=True, text=True)
+        result = subprocess.run([PYTHON, "-I", BUNDLE, *args], env=env, capture_output=True, text=True, check=False)
         assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
         return result.stdout
 
@@ -95,6 +95,60 @@ assert sys.argv[1:] == ['中文 名称 $x.pptx']
     assert not bridge.exists() and original == target.read_bytes()
     assert target.stat().st_mode & 0o777 == 0o700
     print("PASS WPS discovery, isolated bus, arguments, repeat, no global changes, conflict and restore")
+
+    # A second script can import profile() and bypass the desktop Exec wrapper.
+    source = """from pathlib import Path
+import os, subprocess as sp
+def profile(tmp):
+    env = dict(os.environ, HOME=str(tmp), XDG_CONFIG_HOME=str(tmp/'.config'))
+    for k in ('GIO_LAUNCHED_DESKTOP_FILE', 'DBUS_SESSION_BUS_ADDRESS'):
+        env.pop(k, None)
+    return env
+def main():
+    env = profile(Path('/placeholder'))
+    sp.run(['dbus-run-session', '--', 'wpp', '-multiply', 'example.pptx'], env=env)
+if __name__ == '__main__':
+    raise RuntimeError('must never run')
+"""
+    script.write_text(source)
+    script.chmod(0o700)
+    unregistered = data / "unregistered.py"
+    unregistered.write_text(source)
+    assert str(script) in install("--dry-run") and script.read_text() == source
+    install("--fix-wps")
+    patched = script.read_text()
+    assert "FCITX_DBUS_ADDRESS" in patched and script.stat().st_mode & 0o777 == 0o700
+    assert unregistered.read_text() == source and target.read_bytes() == first
+    direct = """import os, runpy, sys
+from pathlib import Path
+before = os.environ.copy()
+session = runpy.run_path(sys.argv[1])['profile'](Path('/private'))
+assert os.environ == before
+assert 'DBUS_SESSION_BUS_ADDRESS' not in session
+assert session.get('FCITX_DBUS_ADDRESS', '') == sys.argv[2]
+assert session['QT_IM_MODULE'] == (os.environ.get('QT_IM_MODULE') or 'fcitx')
+"""
+    with socket.socket(socket.AF_UNIX) as sock:
+        (run / "bus").unlink()
+        sock.bind(str(run / "bus"))
+        for extra, expected in [({}, f"unix:path={run}/bus"), ({"FCITX_DBUS_ADDRESS": "explicit"}, "explicit"),
+                                ({"QT_IM_MODULE": "ibus"}, ""), ({"QT_IM_MODULE": ""}, f"unix:path={run}/bus"),
+                                ({"XDG_RUNTIME_DIR": ""}, "unix:path=/desktop")]:
+            subprocess.run([PYTHON, "-I", "-B", "-c", direct, script, expected], env={**env, **extra}, check=True)
+    newest = next(p for p in state.glob("fcitx5-ubuntu-pinyin/*/backup.json") if p != backup)
+    install("--fix-wps")
+    assert script.read_text() == patched and len(list(state.glob("fcitx5-ubuntu-pinyin/*/backup.json"))) == 2
+    script.write_text(patched + "# changed\n")
+    install("--restore", newest.parent, ok=False)
+    assert bridge.exists() and script.read_text() != source
+    script.write_text(patched)
+    install("--restore", newest.parent)
+    assert script.read_text() == source and target.read_bytes() == original and not bridge.exists()
+    # Upgrade a desktop entry already wrapped by 1.3.1.
+    target.write_bytes(first)
+    install("--fix-wps")
+    assert script.read_text() == patched and target.read_bytes() == first
+    print("PASS WPS shared profile, direct use, previous wrapper, nested bus, override, rollback")
 
 
 if __name__ == "__main__":

@@ -35,19 +35,31 @@ To preview the plan, run `/usr/bin/python3 -I flowpinyin.pyz --dry-run` first. F
 
 Run as your regular desktop user. The installer asks for sudo only if missing dependencies require APT. It refreshes package lists and installs the required packages with removals disabled. It keeps IBus. Save any text you are composing before installation. Fcitx may restart to load new modules. **Log out and sign back in** when installation finishes.
 
-## WPS Presentation and Save As
+## Browser and WPS input after login
 
-Starting in 1.3.1, setup and upgrades detect supported per-user WPS Presentation launchers under `$XDG_DATA_HOME/applications` (normally `~/.local/share/applications`). Some custom font launchers use a private D-Bus session, which can leave the file name field unable to reach Fcitx5. A small wrapper passes the desktop bus address to the Qt input plugin before the private session starts.
+Version 1.3.2 uses the existing `im-launch` entry. After im-config starts Fcitx5, a [one-time check](config/session.py) verifies that the desktop bus, user, display and Fcitx5 process match. It fills in missing or empty IBus address files only when that same process owns the IBus compatibility service. It exits after login, captures no keystrokes and starts no new input method.
 
-If you already use FlowPinyin or added a launcher later, run this from the folder containing the new bundle.
+If a web text field still shows Latin letters after tapping Shift, run this read-only check in the download folder.
+
+```bash
+/usr/bin/python3 -I flowpinyin.pyz --check-session
+```
+
+If an address is missing or empty, run `/usr/bin/python3 -I flowpinyin.pyz --fix-session` and refocus the field. This repairs the current session only. The helper skips custom addresses, other sessions, symlinks and conflicting services. Test the actual field after checking the connection.
+
+### WPS Presentation text boxes and Save As
+
+Some custom font launchers use a private D-Bus session and lose the desktop input method. Setup checks WPS Presentation entries in the per-user application directory, usually `~/.local/share/applications/`. For launchers added later, run the targeted repair from the download folder.
 
 ```bash
 /usr/bin/python3 -I flowpinyin.pyz --fix-wps
 ```
 
-Save your work and reopen the affected presentation from the repaired entry. Press F12 and try typing a Chinese name. This operation backs up the changed entries and helper. It leaves the original scripts, presentations, fonts, ordinary WPS entries, global settings and input history alone. It does not install WPS or require a reboot.
+- Supported `dbus-run-session -- /usr/bin/wpp` entries and Python launchers get a wrapper that preserves the desktop input method address.
+- Version 1.3.2 also checks registered Python launchers already wrapped by 1.3.1. When a shared `profile()` copies the environment, isolates the home and configuration directories and removes the session bus address before returning the environment to WPS, setup inserts a small block preserving `FCITX_DBUS_ADDRESS`. This also covers callers that import the function directly. Detection uses static analysis and runs no launcher code.
+- Setup skips scripts with their own address handling, unregistered scripts and ordinary WPS entries. It leaves presentations, fonts and system settings alone. Preview changes with `--dry-run` and restore a local backup with `--restore`.
 
-The detector supports direct `dbus-run-session -- /usr/bin/wpp` entries and selected WPS-labelled Python launchers under the user data directory with literal subprocess commands. It inspects source without executing it and skips launchers that already handle `FCITX_DBUS_ADDRESS`. Unregistered shortcuts and direct terminal calls to the old script bypass the wrapper. Use `--dry-run` for the full plan and `--restore` for rollback.
+Save your work and reopen a test presentation. Type `zhongwen` in a text box, select 中文 and repeat in the F12 file name field. Cancel with Esc. Try the same input on a web page without submitting the form.
 
 ## Emoji and punctuation
 
@@ -64,7 +76,7 @@ See [all 35 shortcuts](modules/emoji.h). Use Shift + 6 or type `slh` and press `
 
 ## Local correction and initials
 
-Version 1.3.1 includes the 0.4.1 correction module. It handles common keyboard errors and ranks homophones before commitment. Where available, it uses up to 16 Chinese characters before the cursor and 10 after it. It skips fields marked as sensitive or password fields. Choose another candidate when a suggestion is wrong.
+Version 1.3.2 includes the 0.4.1 correction module. It handles common keyboard errors and ranks homophones before commitment. Where available, it uses up to 16 Chinese characters before the cursor and 10 after it. It skips fields marked as sensitive or password fields. Choose another candidate when a suggestion is wrong.
 
 Confirm a word using two to eight initials to teach a shortcut. For example, choose 拼音 with `py`. Typing 朋友 with `pengyou` will leave that shortcut intact. A local table named `flow-initials.tsv` stores codes, words and weights with mode 0600. It stays with the local Pinyin dictionary and history across updates and restores.
 

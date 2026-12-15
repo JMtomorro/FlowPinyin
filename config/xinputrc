@@ -5,3 +5,14 @@ if [ "${IM_CONFIG_PHASE:-}" = 1 ] && [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
         *:GNOME:*) unset GTK_IM_MODULE ;;
     esac
 fi
+
+# im-launch runs phase 2 once at login. Leave the daemon to im-config.
+if [ "${IM_CONFIG_PHASE:-}" = 2 ] && [ "${XDG_SESSION_TYPE:-}" = wayland ]; then
+    case ":${XDG_CURRENT_DESKTOP:-}:" in
+        *:GNOME:*)
+            if [ -f "$HOME/.local/lib/flowpinyin/session.py" ]; then
+                /usr/bin/python3 -I -B "$HOME/.local/lib/flowpinyin/session.py" --login &
+            fi
+            ;;
+    esac
+fi

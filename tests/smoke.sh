@@ -11,17 +11,18 @@ export XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
 export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME
 export GSETTINGS_BACKEND=keyfile NO_AT_BRIDGE=1 GIO_USE_VFS=local
 unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS IBUS_ADDRESS
-unset GTK_IM_MODULE QT_IM_MODULE XMODIFIERS XAUTHORITY
+unset GTK_IM_MODULE QT_IM_MODULE XMODIFIERS XAUTHORITY FCITX_DBUS_ADDRESS IBUS_ADDRESS_FILE
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
 export repo PINYIN_TEST_HOME="$HOME" XDG_CONFIG_DIRS=/etc/xdg XDG_DATA_DIRS=/usr/share
 dbus-run-session --config-file="$repo/tests/bus.conf" -- bash -eu <<'TEST'
 [[ "$HOME" == /tmp/*/home || "$HOME" == "${TMPDIR:-/tmp}"/*/home ]]
 [[ "$DBUS_SESSION_BUS_ADDRESS" != *"/run/user/"* ]]
 run() { /usr/bin/python3 -I "$repo/dist/flowpinyin.pyz" "$@"; }
-run --version | grep -Fx 'FlowPinyin 1.3.1'
+run --version | grep -Fx 'FlowPinyin 1.3.2'
 run --words status
 /usr/bin/python3 -I -B "$repo/tests/words.py"
 /usr/bin/python3 -I -B "$repo/tests/wps.py"
+/usr/bin/python3 -I -B "$repo/tests/session.py"
 [[ ! -e "$XDG_STATE_HOME/flowpinyin-words" ]]
 mkdir -p "$XDG_CONFIG_HOME/fcitx5/conf" "$XDG_DATA_HOME/fcitx5/pinyin" "$XDG_DATA_HOME/applications"
 launcher="$XDG_DATA_HOME/applications/slides.desktop"
@@ -47,6 +48,7 @@ cmp "$HOME/old.desktop" "$launcher"
 [[ ! -e "$bridge" ]]
 [[ ! -e "$XDG_STATE_HOME/fcitx5-ubuntu-pinyin" ]]
 run --no-apt --no-model
+cmp "$HOME/.local/lib/flowpinyin/session.py" "$repo/config/session.py"
 grep -Fxq "Exec=/bin/sh \"$bridge\" /usr/bin/dbus-run-session -- /usr/bin/wpp -multiply %f" "$launcher"
 cmp "$bridge" "$repo/config/wps-ime.sh"
 [[ "$(stat -c %a "$launcher")" == 700 ]]
@@ -99,6 +101,7 @@ grep -q '^py[[:space:]]拼音' "$history_dir/flow-initials.tsv"
 test "$(stat -c %a "$history_dir/flow-initials.tsv")" = 600
 sha256sum "$history_dir/flow-initials.tsv" "$history_dir/user.history" "$history_dir/user.dict" > "$HOME/history.sha256"
 run --restore "$folder"
+test ! -e "$HOME/.local/lib/flowpinyin/session.py"
 cmp "$launcher" "$HOME/old.desktop"
 [[ ! -e "$bridge" && "$(stat -c %a "$launcher")" == 700 ]]
 echo "PASS automatic private WPS launcher installation and restore"
