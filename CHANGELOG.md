@@ -1,5 +1,24 @@
 # 版本记录 · Changelog
 
+## v1.3.1 · 2026-12-15
+
+- 安装和升级时自动修复受支持的 WPS 演示独立会话入口，解决「另存为」文件名只能输入英文的问题。普通 WPS 入口保持不变。
+- 新增 `--fix-wps`，支持只修复 WPS、自动备份、重复执行和冲突检测。无需重新配置输入法。
+- 本次发布同时包含下方 1.3.0 的可选公共词典功能。定时下载需单独启用，输入过程保持离线。
+
+Setup now keeps Fcitx5 reachable from supported WPS Presentation launchers
+that start a private D-Bus session. Use `--fix-wps` for a targeted repair.
+This release also includes the optional public vocabulary updates described below.
+
+## v1.3.0 · 2026-12-14
+
+- 新增可选的公共词典更新，筛选公司、品牌、艺人和公众人物词条。使用新版安装包的 `--words enable` 独立启用。
+- 每周检查公开词表，更新成功后热加载。支持暂停、停用和回退，下载失败时沿用本地词典。
+- 输入、纠错和个人词频学习保持离线。安装包不含下载数据及个人词库。
+
+Adds opt-in weekly updates for a local names dictionary. The updater can run
+independently of setup. Typing, correction and personal learning stay offline.
+
 ## v1.2.1 · 2026-12-13
 
 - 单独轻按左 Shift 或右 Shift，松手时切换中英文。保留 Ctrl + Space 备用切换。

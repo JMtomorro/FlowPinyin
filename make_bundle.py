@@ -20,7 +20,8 @@ with tempfile.TemporaryDirectory(prefix="fcitx5-preset-") as work:
 
 def build():
     names = ["LICENSE", "LICENSES/GPL-2.0-or-later.txt", "THIRD_PARTY_NOTICES.md",
-             "setup_pinyin.py", "config/xinputrc", "config/environment.conf",
+             "setup_pinyin.py", "modules/online_words.py", "config/wps-ime.sh",
+             "config/xinputrc", "config/environment.conf",
              "config/im-launch.desktop", "config/fcitx5/config", "config/fcitx5/profile"]
     names += ["config/fcitx5/conf/" + addon + ".conf" for addon in ADDONS]
     names += ["modules/" + name + ext for name in MODULES for ext in (".cpp", ".conf.in")]

@@ -54,3 +54,14 @@ The project license applies to our conversion and inference code only.
 Consult the upstream terms before redistributing model data.
 Use `--no-model` to skip the model download. Typing never calls a remote
 inference service.
+
+## Optional public Pinyin vocabulary
+
+The updater can fetch the `yiren`, `mingren` and `jichu` text dictionaries
+from [Wanxiang data](https://github.com/amzxyz/rime-wanxiang-data/tree/wanxiang/dicts),
+by amzxyz and contributors. Their [data license](https://github.com/amzxyz/rime-wanxiang-data/blob/wanxiang/LICENSE-SCOPE.md)
+is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The local updater
+selects names and company-related terms, normalizes Pinyin, removes duplicates
+and assigns new libime weights. The package includes neither the downloaded
+tables nor upstream programs. The local dictionary metadata retains credits and
+Git blob identifiers. Include the attribution and changes when sharing the data.

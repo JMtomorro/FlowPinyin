@@ -21,7 +21,9 @@ The dry run lists missing packages. Build and test on Ubuntu 24.04 with the pack
 - `make_bundle.py` 只打包明确列出的源码、配置、主题和许可文件。修改其中的内容后，请同时更新 `dist/` 下的安装包和校验文件。
 - `tests/check_bundle.py` 比对安装包、源码、许可和校验值，并检查仓库内的文档链接。
 - `tests/smoke.sh` 创建临时 HOME 和独立 D-Bus，使用独立的 GSettings 存储。它会编译模块，检查安装、重复安装、符号链接保护、设置差异、回退冲突、环境和个人词库保留。测试结束时删除临时目录。
-- `tests/keyboard.py` 由隔离脚本启动，在测试用 Fcitx 进程里验证中英文切换、大写直通、标点、跨页、全局状态和密码框。不要单独在日常桌面运行这个文件。
+- `tests/wps.py` 用模拟桌面入口与独立的 D-Bus 验证 WPS 检测、参数传递、环境隔离、可重复安装、回退和冲突保护。实测 WPS 时请使用独立显示和临时文稿，不要提交真实的启动器或文档。
+- `tests/words.py` 使用模拟的上游响应和真实的 libime 转换工具，检查词条过滤、断网保护、增量下载、回退和个人数据隔离。测试不会向 GitHub 发起请求。
+- `tests/keyboard.py` 由隔离脚本启动，在测试用 Fcitx 进程里验证中英文切换、大写直通、标点、跨页、公共词典热加载、全局状态和密码框。不要单独在日常桌面运行这个文件。
 
 ## 桌面验证 · Desktop checks
 

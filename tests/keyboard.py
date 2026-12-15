@@ -3,6 +3,8 @@
 """Exercise Fcitx's own input contexts on the disposable bus in smoke.sh."""
 import os
 from pathlib import Path
+import sys
+import tempfile
 import time
 
 from gi.repository import Gio, GLib
@@ -67,6 +69,30 @@ class Context:
             time.sleep(0.001)
         frame = self.frames[-1]
         return [entry[1] for entry in frame[4]], frame[5]
+
+
+def public_words(ic):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules"))
+    import online_words as words
+
+    assert words.DICT.is_relative_to(Path.home()) and not words.DICT.exists()
+    def candidates():
+        ic.spell("changpinxingzhou")
+        values, _ = ic.candidates()
+        ic.tap(ESC)
+        return values
+
+    term = "畅拼星舟"
+    original = candidates()
+    assert term not in original
+    with tempfile.TemporaryDirectory() as folder:
+        data = words.compile_dict(Path(folder), {(term, "chang'pin'xing'zhou"): (200, "yiren")})
+    words.atomic(words.DICT, data)
+    assert words.reload_dict() and term in candidates()
+    words.DICT.unlink()
+    assert words.reload_dict() and candidates() == original
+    assert mode() == "pinyin"
+    print("PASS hot reload and removal of an isolated public dictionary")
 
 
 def exercise():
@@ -174,6 +200,7 @@ def exercise():
     assert committed(*ic.tap(LEFT_SHIFT)) == "ok"
     ic.tap(LEFT_SHIFT)
     print("PASS sentence initials, multi-edit spelling, emoji, ellipsis and literal Shift")
+    public_words(ic)
 
     ic.send("FocusOut")
     other = Context("test-two")

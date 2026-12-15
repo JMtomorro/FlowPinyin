@@ -35,6 +35,20 @@ To preview the plan, run `/usr/bin/python3 -I flowpinyin.pyz --dry-run` first. F
 
 Run as your regular desktop user. The installer asks for sudo only if missing dependencies require APT. It refreshes package lists and installs the required packages with removals disabled. It keeps IBus. Save any text you are composing before installation. Fcitx may restart to load new modules. **Log out and sign back in** when installation finishes.
 
+## WPS Presentation and Save As
+
+Starting in 1.3.1, setup and upgrades detect supported per-user WPS Presentation launchers under `$XDG_DATA_HOME/applications` (normally `~/.local/share/applications`). Some custom font launchers use a private D-Bus session, which can leave the file name field unable to reach Fcitx5. A small wrapper passes the desktop bus address to the Qt input plugin before the private session starts.
+
+If you already use FlowPinyin or added a launcher later, run this from the folder containing the new bundle.
+
+```bash
+/usr/bin/python3 -I flowpinyin.pyz --fix-wps
+```
+
+Save your work and reopen the affected presentation from the repaired entry. Press F12 and try typing a Chinese name. This operation backs up the changed entries and helper. It leaves the original scripts, presentations, fonts, ordinary WPS entries, global settings and input history alone. It does not install WPS or require a reboot.
+
+The detector supports direct `dbus-run-session -- /usr/bin/wpp` entries and selected WPS-labelled Python launchers under the user data directory with literal subprocess commands. It inspects source without executing it and skips launchers that already handle `FCITX_DBUS_ADDRESS`. Unregistered shortcuts and direct terminal calls to the old script bypass the wrapper. Use `--dry-run` for the full plan and `--restore` for rollback.
+
 ## Emoji and punctuation
 
 In Chinese mode, type a complete shortcut and press `2` to insert an emoji. Space still chooses text. Repeated emoji selections keep the emoji below the first position. Tap either Shift key to output the letters instead.
@@ -50,13 +64,29 @@ See [all 35 shortcuts](modules/emoji.h). Use Shift + 6 or type `slh` and press `
 
 ## Local correction and initials
 
-Version 1.2.1 includes the 0.4.1 correction module. It handles common keyboard errors and ranks homophones before commitment. Where available, it uses up to 16 Chinese characters before the cursor and 10 after it. It skips fields marked as sensitive or password fields. Choose another candidate when a suggestion is wrong.
+Version 1.3.1 includes the 0.4.1 correction module. It handles common keyboard errors and ranks homophones before commitment. Where available, it uses up to 16 Chinese characters before the cursor and 10 after it. It skips fields marked as sensitive or password fields. Choose another candidate when a suggestion is wrong.
 
 Confirm a word using two to eight initials to teach a shortcut. For example, choose 拼音 with `py`. Typing 朋友 with `pengyou` will leave that shortcut intact. A local table named `flow-initials.tsv` stores codes, words and weights with mode 0600. It stays with the local Pinyin dictionary and history across updates and restores.
 
 The module also tries to compose short phrases from 3 to 12 consonant initials. For example, `wxqcf` can yield 我想去吃饭. For full spellings of 8 to 36 letters, it can search for two typing errors at once, or up to three from 14 letters onward. Valid spellings and ambiguous inputs may keep their original ranking.
 
 The installer builds the index from the system dictionary. On x86-64 CPUs with AVX2 and FMA, it fetches about 35 MB of [UER model data](https://huggingface.co/uer/chinese_roberta_L-4_H-256) from Hugging Face and checks pinned SHA-256 hashes before conversion. Input stays offline. Use `--no-model` to skip the download and keep any existing model. Basic correction and initials learning also work if the download fails. Run the installer again when online to retry.
+
+## Optional public vocabulary
+
+After installing FlowPinyin, run the following with a 1.3.0 or newer bundle to get more company names, brands, artists and public figures. You can also run it with an existing 1.2.1 profile. Normal installation leaves this feature off.
+
+```bash
+/usr/bin/python3 -I flowpinyin.pyz --words enable
+```
+
+The updater fetches three [Wanxiang tables](https://github.com/amzxyz/rime-wanxiang-data/tree/wanxiang/dicts) from public GitHub endpoints, about 52 MB of text initially. It filters names, deduplicates against the system dictionary and builds a separate libime dictionary locally. Try `yushukeji` for 宇树科技 or `shanyichun` for 单依纯. Short homophones may appear further down the list.
+
+A user systemd timer checks on Sundays between 14:00 and 14:30 local time, catching up at login. It checks metadata first and normally downloads only changed tables. The server sees normal HTTP request metadata such as your IP address. The updater does not read personal dictionaries, history or keystrokes. Typing stays offline. Size, Git blob, entry count and compilation checks protect the last working copy if downloads fail. The updater requests a dictionary reload without restarting Fcitx.
+
+Run `~/.local/bin/flowpinyin-words status` for details. Use `update` for a one-time check, `pause` to keep the current vocabulary offline, `enable` to resume, `disable` to stop updates and remove the active dictionary, or `rollback` to pause and recover a previous version when available. The bundle accepts the same actions via `--words`. The main installer's `--restore` is independent of this feature.
+
+The default dictionary path is `~/.local/share/fcitx5/pinyin/dictionaries/flowpinyin-online.dict`. Metadata, filtered caches and the previous dictionary live under `~/.local/state/flowpinyin-words/`. Timer and service files use the prefix `~/.config/systemd/user/flowpinyin-words`. See [data credits](THIRD_PARTY_NOTICES.md#optional-public-pinyin-vocabulary).
 
 ## Try it
 
