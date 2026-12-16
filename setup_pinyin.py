@@ -19,14 +19,14 @@ import sys
 import tempfile
 import time
 
-VERSION = "1.3.2"
+VERSION = "1.3.3"
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home().resolve()
 CFG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "fcitx5-ubuntu-pinyin"
 THEME = DATA / "fcitx5/themes/yaru-compact"
-MODULES = ("latin-direct", "click-select", "flow-correct")
+MODULES = ("latin-direct", "click-select", "flow-correct", "todesk-direct")
 CORRECTION = HOME / ".local/lib/fcitx5-flow-correct"
 EXTRA_SOURCES = ("core.h", "scene.h", "ranking.h", "semantic.h", "initials.h", "sentence.h", "chat.inc", "emoji.h", "make-index.cpp", "pack.py")
 MODEL = CORRECTION / "semantic.bin"
@@ -71,7 +71,7 @@ def build(name, work):
     cmd += ["-I/usr/include/Fcitx5/" + x for x in ("Core", "Config", "Utils", "Module")]
     cmd += [str(ROOT / "modules" / (name + ".cpp")), "-o", str(output),
             "-lFcitx5Core", "-lFcitx5Config", "-lFcitx5Utils"]
-    if name == "click-select":
+    if name in ("click-select", "todesk-direct"):
         cmd.append("-lxcb")
     if name == "flow-correct":
         cmd.extend(["-I/usr/include/LibIME", "-O3", "-fno-math-errno", "-lIMECore", "-ldl"])
@@ -640,7 +640,7 @@ def main():
     if not args.no_apt:
         install_deps()
     previous_gtk = gtk_override()
-    print("正在本机编译大写直通、鼠标选词和纠错模块，生成系统词典索引…", flush=True)
+    print("正在本机编译大写直通、鼠标选词、纠错和 ToDesk 按键直通模块，生成系统词典索引…", flush=True)
     with tempfile.TemporaryDirectory() as build_dir:
         desired = targets(Path(build_dir), no_model=args.no_model)
     if fcitx_running():

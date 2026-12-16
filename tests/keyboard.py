@@ -32,10 +32,13 @@ def committed(*responses):
 
 
 class Context:
-    def __init__(self, name):
+    def __init__(self, name, *, display=None):
+        options = [("program", name)]
+        if display:
+            options.append(("display", display))
         self.path, _ = call("/org/freedesktop/portal/inputmethod",
                             "org.fcitx.Fcitx.InputMethod1", "CreateInputContext",
-                            "(a(ss))", [("program", name)])
+                            "(a(ss))", options)
         self.frames = []
         bus.signal_subscribe(SERVICE, INTERFACE, "UpdateClientSideUI", self.path, None,
                              Gio.DBusSignalFlags.NONE, self.update, None)

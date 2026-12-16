@@ -25,7 +25,8 @@ def main():
     check(checksum == (BUNDLE.parent / "SHA256SUMS").read_text(), "SHA256SUMS")
     required = {"LICENSE", "LICENSES/GPL-2.0-or-later.txt", "THIRD_PARTY_NOTICES.md",
                 "setup_pinyin.py", "modules/online_words.py", "config/wps-ime.sh",
-                "config/session.py", "__main__.py"}
+                "config/session.py", "modules/todesk-direct.cpp",
+                "modules/todesk-direct.conf.in", "__main__.py"}
     with ZipFile(BUNDLE) as archive:
         names = set(archive.namelist())
         check(len(names) == len(archive.namelist()), "duplicate paths")

@@ -1,5 +1,14 @@
 # 版本记录 · Changelog
 
+## v1.3.3 · 2026-12-16
+
+- 修复 ToDesk 远控 Windows 时能输入数字、选中本地候选词却无法在远端上屏的问题。匹配的远控窗口由 Windows 输入法处理按键，切回本地继续使用畅拼。
+- 一键安装包包含新模块的源码，沿用本机编译、备份和回退流程。新增虚拟窗口测试，检查焦点切换、子窗口和同名窗口的处理。
+
+The installer now builds a ToDesk key passthrough module for supported
+Windows sessions on XWayland. Xvfb tests check that only matching remote
+windows receive the original keystrokes and local Pinyin still works.
+
 ## v1.3.2 · 2026-12-15
 
 - GNOME Wayland 登录后检查当前会话，确认 IBus 兼容服务由同一个 Fcitx5 进程提供时，补全缺失或为空的地址文件。新增只读检查 `--check-session` 和当次修复 `--fix-session`。

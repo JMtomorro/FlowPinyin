@@ -6,9 +6,9 @@
 
 ![输入 ganghao 时，第一项「刚好」保持橙色高亮，右侧是翻页按钮](docs/candidates.png)
 
-畅拼是一套基于 [Fcitx 5](https://github.com/fcitx/fcitx5) 和[自带拼音引擎](https://github.com/fcitx/fcitx5-chinese-addons)的输入方案。它把从 Windows 微软拼音迁移到 Ubuntu 时常用的按键、候选框和本地学习配置放在一起，配有三个本地 C++ 模块和可回退的安装器。
+畅拼是一套基于 [Fcitx 5](https://github.com/fcitx/fcitx5) 和[自带拼音引擎](https://github.com/fcitx/fcitx5-chinese-addons)的输入方案。它把从 Windows 微软拼音迁移到 Ubuntu 时常用的按键、候选框和本地学习配置放在一起，配有四个本地 C++ 模块和可回退的安装器。
 
-目标环境为 **Ubuntu 24.04 LTS · GNOME · Wayland**。1.3.2 在 Ubuntu 24.04.4、Fcitx 5.1.7、拼音 5.1.3、x86-64 环境中验证。安装器的提示为中文。
+目标环境为 **Ubuntu 24.04 LTS · GNOME · Wayland**。1.3.3 在 Ubuntu 24.04.4、Fcitx 5.1.7、拼音 5.1.3、x86-64 环境中验证。安装器的提示为中文。
 
 ## 先试这三件事
 
@@ -47,7 +47,7 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 
 ## 登录后检查浏览器和 WPS 的中文输入
 
-1.3.2 沿用原有的 `im-launch` 启动项。登录 GNOME Wayland 时，Fcitx5 先由 im-config 启动。[登录检查](config/session.py)等它完成注册，核对当前用户、显示会话和输入法进程。只有 Fcitx5 同时提供 IBus 兼容服务，且本次会话的地址文件缺失或为空时，才补写地址。检查运行一次后退出，不额外启动输入法，不常驻，不接收按键。重新登录时会重新获取连接信息。
+畅拼沿用原有的 `im-launch` 启动项。登录 GNOME Wayland 时，Fcitx5 先由 im-config 启动。[登录检查](config/session.py)等它完成注册，核对当前用户、显示会话和输入法进程。只有 Fcitx5 同时提供 IBus 兼容服务，且本次会话的地址文件缺失或为空时，才补写地址。检查运行一次后退出，不额外启动输入法，不常驻，不接收按键。重新登录时会重新获取连接信息。
 
 如果网页只打出字母，先确认输入框已有光标，再轻按任一 Shift。仍有问题时，在安装包所在目录运行只读检查。
 
@@ -66,10 +66,20 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 ```
 
 - 对直接运行 `dbus-run-session -- /usr/bin/wpp` 的入口，以及识别到的 Python 启动器，包装脚本会在进入独立会话前保留输入法地址。
-- 1.3.2 还会检查已登记的 Python 启动器，包括 1.3.1 已包装的入口。若共享的 `profile()` 复制环境、设置独立主目录和配置目录、移除会话地址再返回给 WPS，安装器会在移除前保留 `FCITX_DBUS_ADDRESS`。这样，其他脚本直接调用这个函数也能获得连接。只处理结构匹配的本地文件，静态检查时不运行用户脚本。
+- 自 1.3.2 起，安装器还会检查已登记的 Python 启动器，包括 1.3.1 已包装的入口。若共享的 `profile()` 复制环境、设置独立主目录和配置目录、移除会话地址再返回给 WPS，安装器会在移除前保留 `FCITX_DBUS_ADDRESS`。这样，其他脚本直接调用这个函数也能获得连接。只处理结构匹配的本地文件，静态检查时不运行用户脚本。
 - 已有地址处理、未登记的脚本、普通 WPS 入口和其他输入法设置保持原样。不安装 WPS，不修改文稿、字体或系统级环境。可用 `--dry-run` 预览，用 `--restore` 恢复本机备份。
 
 保存手头工作，再从修复后的入口打开一份测试文稿。双击文本框，输入 `zhongwen` 并选中「中文」。按 F12，在文件名中试一次，再按 Esc 取消。也可以在浏览器输入框重复测试，不用发送。
+
+## 用 ToDesk 远控 Windows
+
+远控时如果数字能打出来，字母却被本地拼音截住，选词后远端也收不到中文，可以使用 1.3.3 一键安装包内置的[按键直通模块](modules/todesk-direct.cpp)。安装器不会安装 ToDesk，也不会更改远控权限。
+
+1. Ubuntu 顶栏可以保持「拼」。连接后，用鼠标将 **远端 Windows** 任务栏的微软拼音切到「中」。
+2. 在远端空白记事本中输入 `zhongwen`，按空格。应由 Windows 显示候选并输入「中文」。此时 Shift 的作用取决于远端输入法设置。
+3. 切回 Ubuntu 应用或 ToDesk 主界面后，仍可用畅拼选词。
+
+已在 ToDesk Linux 5.2.4.0（GTK3、XWayland）连接 Windows 时验证。模块只对有焦点、窗口类匹配且标题以 `Windows-` 开头的 ToDesk 远控窗口生效。自定义标题不带此前缀的会话和原生 Wayland 窗口不在适用范围内。模块不记录按键、输入内容或远端设备名。
 
 ## 表情快捷选词
 
@@ -88,7 +98,7 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 
 ## 纠错和简拼记忆
 
-1.3.2 内含纠错模块 0.4.1。输入 `nihap` 时，可以优先显示「你好」。如果想保留原来的字母，轻按任一 Shift 键。只有未上屏的候选会改变。
+1.3.3 内含纠错模块 0.4.1。输入 `nihap` 时，可以优先显示「你好」。如果想保留原来的字母，轻按任一 Shift 键。只有未上屏的候选会改变。
 
 - 连续输入 3 至 12 个辅音首字母时，畅拼尝试按常用词组合短句，例如 `wxqcf` 可以得到「我想去吃饭」。三字母重码较多，部分建议会先放在第二项。
 - 全拼里混入多处错键时，畅拼会尝试一起修正邻键、重复、漏键和相邻字母颠倒。新增搜索处理 8 至 36 个字母，通常最多两处改动，14 个字母起最多三处。拼法本身合法时可能保留原词。
@@ -161,7 +171,7 @@ sha256sum -c SHA256SUMS && /usr/bin/python3 -I flowpinyin.pyz
 
 ## 改动范围和隐私
 
-- [安装器](setup_pinyin.py)先在本机编译 [latin-direct](modules/latin-direct.cpp)、[click-select](modules/click-select.cpp) 和 [flow-correct](modules/flow-correct.cpp)，再备份和写入当前用户的配置、主题、模块、`~/.xinputrc`、用户环境及同名 `im-launch.desktop` 启动项。输入法顺序为美式键盘、拼音。安装会替换同名配置文件，包括其中自行修改的设置。
+- [安装器](setup_pinyin.py)先在本机编译 [latin-direct](modules/latin-direct.cpp)、[click-select](modules/click-select.cpp)、[flow-correct](modules/flow-correct.cpp) 和 [todesk-direct](modules/todesk-direct.cpp)，再备份和写入当前用户的配置、主题、模块、`~/.xinputrc`、用户环境及同名 `im-launch.desktop` 启动项。输入法顺序为美式键盘、拼音。安装会替换同名配置文件，包括其中自行修改的设置。
 - GNOME XSettings 中只更新 `Gtk/IMModule`，保留其他键。Qt 使用 `QT_IM_MODULE=fcitx`，XIM 使用 `XMODIFIERS=@im=fcitx`。原生 GTK 3/4 优先使用 Wayland 协议，安装器不会全局写入 `GTK_IM_MODULE` 或修改 `/etc/environment`。
 - 不调整系统字体、桌面缩放和鼠标速度。安装包不含预编译模块、个人词库、输入历史或登录信息。安装和恢复都会保留本机词库，换机后从新环境的选词重新学习。
 - 本机个人数据包括 `user.dict`、`user.history` 和 `flow-initials.tsv`。新简拼表只保存简拼、汉字词和权重，权限为 0600。不上传输入内容，也不会同步任何个人学习记录。

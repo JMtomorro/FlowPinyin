@@ -18,7 +18,7 @@ dbus-run-session --config-file="$repo/tests/bus.conf" -- bash -eu <<'TEST'
 [[ "$HOME" == /tmp/*/home || "$HOME" == "${TMPDIR:-/tmp}"/*/home ]]
 [[ "$DBUS_SESSION_BUS_ADDRESS" != *"/run/user/"* ]]
 run() { /usr/bin/python3 -I "$repo/dist/flowpinyin.pyz" "$@"; }
-run --version | grep -Fx 'FlowPinyin 1.3.2'
+run --version | grep -Fx 'FlowPinyin 1.3.3'
 run --words status
 /usr/bin/python3 -I -B "$repo/tests/words.py"
 /usr/bin/python3 -I -B "$repo/tests/wps.py"
@@ -58,7 +58,7 @@ cmp "$repo/config/fcitx5/config" "$XDG_CONFIG_HOME/fcitx5/config"
 grep -qx '1=Right' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 grep -qx 'Prediction=False' "$XDG_CONFIG_HOME/fcitx5/conf/pinyin.conf"
 grep -qx 'Font="Noto Sans CJK SC 11"' "$XDG_CONFIG_HOME/fcitx5/conf/classicui.conf"
-for module in latin-direct click-select flow-correct; do
+for module in latin-direct click-select flow-correct todesk-direct; do
     test -s "$HOME/.local/lib/fcitx5-$module/lib$module.so"
     grep -Fxq "Library=$HOME/.local/lib/fcitx5-$module/lib$module" "$XDG_DATA_HOME/fcitx5/addon/$module.conf"
 done
@@ -95,6 +95,11 @@ sleep 0.3
 fcitx5-remote -e
 wait "$daemon"
 trap - EXIT
+if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
+    xvfb-run -a -s "-screen 0 900x600x24 -nolisten tcp -noreset" /usr/bin/python3 -I -B "$repo/tests/todesk.py"
+else
+    echo "SKIP ToDesk window checks (requires xvfb and xauth)"
+fi
 test -s "$history_dir/user.history"
 test -s "$history_dir/user.dict"
 grep -q '^py[[:space:]]拼音' "$history_dir/flow-initials.tsv"
@@ -111,6 +116,9 @@ grep -qx 'run_im ibus' "$HOME/.xinputrc"
 sha256sum -c "$HOME/history.sha256"
 [[ ! -e "$XDG_DATA_HOME/fcitx5/addon/click-select.conf" ]]
 [[ ! -e "$XDG_DATA_HOME/fcitx5/addon/flow-correct.conf" ]]
+[[ ! -e "$XDG_DATA_HOME/fcitx5/addon/todesk-direct.conf" ]]
+[[ ! -e "$HOME/.local/lib/fcitx5-todesk-direct/libtodesk-direct.so" ]]
+[[ ! -e "$HOME/.local/lib/fcitx5-todesk-direct/todesk-direct.cpp" ]]
 [[ ! -e "$HOME/.local/lib/fcitx5-flow-correct/words.tsv" ]]
 [[ "$(gsettings get org.gnome.settings-daemon.plugins.xsettings overrides)" = "{'Gtk/EnableAnimations': <false>}" ]]
 echo "PASS install, repeat, conflict detection, rollback and user history"

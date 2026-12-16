@@ -10,7 +10,7 @@ available under the GNU General Public License, version 3 or any later version
 (`GPL-3.0-or-later`). See [LICENSE](LICENSE). The exception below retains
 its original license. The software is provided without warranty.
 
-The Python ZIP application includes the source for its installer, the three
+The Python ZIP application includes the source for its installer, the four
 C++ modules, configuration templates, SVG artwork, this notice and both
 license texts. Use `python3 -m zipfile -e flowpinyin.pyz unpacked`
 to inspect them. Build and test scripts are included in the source repository.
